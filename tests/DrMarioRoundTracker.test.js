@@ -1002,6 +1002,109 @@ describe('RoundTracker', () => {
 			expect(events).toEqual([]);
 		});
 
+		describe('garbage that overwrote an occupied top-row cell', () => {
+			const single = (col, color) => ({
+				col,
+				row: 0,
+				type: 'pill',
+				shape: 'single',
+				color,
+			});
+
+			// round_start on a clean top row (arms detection), then a column filled to the top
+			function startWithFullColumn(col, color) {
+				tracker.processFrame(frame({ virus: 0 }));
+				tracker.processFrame(frame({ virus: 0, cells: [single(col, color)] }));
+				events.length = 0;
+			}
+
+			it('counts the cell 4 columns from a lone half when that cell is occupied (a 2-wave hitting a full column)', () => {
+				startWithFullColumn(6, 'yellow');
+
+				// same color, so only the spacing gives it away
+				tracker.processFrame(
+					frame({ virus: 0, cells: [single(2, 'blue'), single(6, 'yellow')] })
+				);
+
+				expect(events).toEqual([
+					{
+						type: 'garbage_entered',
+						detail: {
+							roundId: 1,
+							cells: [
+								{ col: 2, shape: 'single', color: 'blue', restRows: 16 },
+								{
+									col: 6,
+									shape: 'single',
+									color: 'yellow',
+									restRows: 1,
+									overwrote: true,
+								},
+							],
+							maxRestRows: 16,
+						},
+					},
+				]);
+			});
+
+			it('counts an occupied top-row half that changes color on the same frame as a wave', () => {
+				startWithFullColumn(7, 'blue');
+
+				tracker.processFrame(
+					frame({
+						virus: 0,
+						cells: [
+							single(1, 'yellow'),
+							single(3, 'red'),
+							single(5, 'yellow'),
+							single(7, 'red'),
+						],
+					})
+				);
+
+				const [event] = events;
+				expect(event.detail.cells.map(cell => cell.col)).toEqual([1, 3, 5, 7]);
+				expect(event.detail.cells[3]).toEqual({
+					col: 7,
+					shape: 'single',
+					color: 'red',
+					restRows: 1,
+					overwrote: true,
+				});
+			});
+
+			it('completes two halves 2 apart into a 3-wave from the occupied cell past either end', () => {
+				startWithFullColumn(7, 'yellow');
+
+				tracker.processFrame(
+					frame({
+						virus: 0,
+						cells: [single(3, 'yellow'), single(5, 'red'), single(7, 'yellow')],
+					})
+				);
+
+				expect(events[0].detail.cells.map(cell => cell.col)).toEqual([3, 5, 7]);
+			});
+
+			it('leaves a lone half alone when nothing sits 4 columns away', () => {
+				startWithFullColumn(7, 'yellow');
+
+				tracker.processFrame(
+					frame({ virus: 0, cells: [single(2, 'blue'), single(7, 'yellow')] })
+				);
+
+				expect(events[0].detail.cells.map(cell => cell.col)).toEqual([2]);
+			});
+
+			it('does not report a color change on its own, with no wave arriving that frame', () => {
+				startWithFullColumn(6, 'yellow');
+
+				tracker.processFrame(frame({ virus: 0, cells: [single(6, 'red')] }));
+
+				expect(events).toEqual([]);
+			});
+		});
+
 		it('reports a fresh entry once a column empties out and new garbage lands there again', () => {
 			tracker.processFrame(frame({ virus: 0 }));
 			events.length = 0;

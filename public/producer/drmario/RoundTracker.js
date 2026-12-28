@@ -140,6 +140,7 @@ const MAX_VIRUS_COUNT = 84;
 // 1-indexed terms, i.e. these two 0-indexed ones.
 const SPAWN_COL_LEFT = COLS / 2 - 1;
 const SPAWN_COL_RIGHT = COLS / 2;
+const MAX_GARBAGE_WAVE = 4; // halves per wave, at most (confirmed report)
 
 // The row right below spawn -- see the header comment for why this threshold is safe: rotating a
 // horizontal pill to vertical moves a cell *up*, off the top of the bottle, never down into this
@@ -241,6 +242,7 @@ export default class RoundTracker extends EventTarget {
 
 	#topRowEmpty = new Array(COLS).fill(true); // last frame's row-0 occupancy, per column
 	#topRowConfirmedEmpty = false; // see #detectGarbageEntries -- guards against artifacts left over from the previous round
+	#prevTopRow = null; // last frame's row-0 cells, for spotting garbage that overwrote one (see #inferOverwrittenGarbage)
 	#endedExternally = false; // ended via endRound(), not this bottle's own result -- see syncRoundStart()
 
 	// See #checkNewGameAfterGap. #lastScore: last readable score this round (single-player only;
@@ -539,6 +541,7 @@ export default class RoundTracker extends EventTarget {
 		this.#nextPillBlank = null;
 		this.#topRowEmpty = new Array(COLS).fill(true);
 		this.#topRowConfirmedEmpty = false;
+		this.#prevTopRow = null;
 		this.#endedExternally = false;
 
 		this.dispatchEvent(
@@ -704,6 +707,7 @@ export default class RoundTracker extends EventTarget {
 		}
 
 		if (newCells.length > 0) {
+			this.#inferOverwrittenGarbage(board[0], newCells);
 			this.dispatchEvent(
 				new CustomEvent('garbage_entered', {
 					detail: {
@@ -716,5 +720,63 @@ export default class RoundTracker extends EventTarget {
 		}
 
 		this.#topRowEmpty = topRowEmpty;
+		this.#prevTopRow = board[0];
+	}
+
+	// A garbage half that lands on an already-occupied top-row cell overwrites it rather than
+	// entering an empty column, so #detectGarbageEntries' empty->single test never sees it -- a
+	// full column then shows up as a wave one cell short (a lone cell, impossible for a real wave:
+	// waves are 2-4 halves). Measured on a real versus frame log (16 lone-cell "waves", every one
+	// this): a wave's halves land in a fixed spacing -- 2 halves 4 columns apart, 3 or 4 halves 2
+	// apart -- and every lone cell had an occupied single exactly 4 columns away, usually changing
+	// color on that same frame. So, only on a frame where a wave was already detected, two signals
+	// add the overwritten cell back (mutating cells in place, kept sorted by column):
+	// - a top-row cell that was occupied last frame and now reads as a garbage half of a
+	//   different color (a garbage half can't change color any other way), and
+	// - a wave still too small for its spacing (a lone cell, or two cells 2 apart -- a 3-wave):
+	//   an occupied garbage half where the missing cell belongs (4 away, or 2 past either end).
+	// An overwritten cell can't fall, so its restRows is 1 (the spawn row itself, per
+	// restRowsForColumn). Each inferred cell carries overwrote: true.
+	#inferOverwrittenGarbage(topRow, cells) {
+		const prev = this.#prevTopRow;
+		if (!prev) return;
+
+		const wasOccupied = col => !!prev[col] && prev[col].type !== 'empty';
+		const inWave = col => cells.some(cell => cell.col === col);
+		const add = col => {
+			const cell = topRow[col];
+			cells.push({
+				col,
+				shape: cell.shape,
+				color: cell.color,
+				restRows: 1,
+				overwrote: true,
+			});
+			cells.sort((a, b) => a.col - b.col);
+		};
+
+		for (let col = 0; col < COLS; col++) {
+			if (cells.length >= MAX_GARBAGE_WAVE) return;
+			if (
+				!inWave(col) &&
+				wasOccupied(col) &&
+				isGarbageHalf(topRow[col]) &&
+				prev[col].color !== topRow[col].color
+			) {
+				add(col);
+			}
+		}
+
+		let candidates = [];
+		if (cells.length === 1) {
+			candidates = [cells[0].col - 4, cells[0].col + 4];
+		} else if (cells.length === 2 && cells[1].col - cells[0].col === 2) {
+			candidates = [cells[0].col - 2, cells[1].col + 2];
+		}
+		const col = candidates.find(
+			col =>
+				col >= 0 && col < COLS && wasOccupied(col) && isGarbageHalf(topRow[col])
+		);
+		if (col !== undefined) add(col);
 	}
 }
