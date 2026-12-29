@@ -63,7 +63,7 @@ export default class LiveMetrics extends EventTarget {
 	// them to start over even mid-run (see #onRoundStart/#resetLevelStats). Versus has no such
 	// ambiguity today (no "advance to a harder level, same run" concept there), so it keeps the
 	// simpler always-full-reset-on-round_start behavior, the default here.
-	// carryAcrossRetries (Speed only, implies carryAcrossLevels): a topout doesn't end the run
+	// carryAcrossRetries (Speed and qualifying, implies carryAcrossLevels): a topout doesn't end the run
 	// either. In Speed the player just retries the level they died on and the race clock keeps
 	// going (see SpeedRunTracker.js), so the pace stats have to keep going too. Resetting on the
 	// retry was reported live: the player who topped out showed a *higher* viruses/min than the

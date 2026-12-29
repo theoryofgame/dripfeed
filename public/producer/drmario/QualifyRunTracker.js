@@ -6,11 +6,12 @@
 // EventTarget/getSnapshot() shape as SpeedRunTracker.js, pure logic, fully unit-testable off
 // hand-built frame sequences.
 //
-// Unlike Speed mode, a topout/game_over is NOT a same-level retry that the clock shrugs off -- a
-// real qualifying attempt is a single continuous life, so either outcome ends the tracked run
-// (status: 'ended') and freezes elapsedMs, exactly like a clean finish would. The practicer starts
-// their next attempt with an explicit reset() (wired to a button in the view), same as
-// SpeedRunTracker's own manual-override precedent.
+// As in Speed mode, a topout (or a soft reset to the menu) before the 30-minute mark doesn't end
+// the run: the player is allowed to restart at the level they died on, so the clock keeps going
+// and that level's own time spans every attempt at it. Once the score is captured there's nothing
+// left to play for, so the next topout does end the run (status: 'ended', elapsedMs frozen), which
+// is what brings up the view's recap. The practicer starts their next run with an explicit reset()
+// (wired to a button in the view), same as SpeedRunTracker's own manual-override precedent.
 //
 // No per-level split map is exposed to the outside -- per direct instruction, this view only ever
 // needs "time this level" and "time last level," not a full history -- but internally it's built
@@ -43,6 +44,7 @@ export default class QualifyRunTracker extends EventTarget {
 	#splits = {};
 	#completedLevels = [];
 	#remainingViruses = null;
+	#roundOver = false; // #remainingViruses is the last round's, still showing on its end screen
 	#pendingClearTimestamp = null;
 	#qualifySnapshot = null;
 
@@ -64,9 +66,8 @@ export default class QualifyRunTracker extends EventTarget {
 		roundTracker.addEventListener('round_end', e => this.#onRoundEnd(e.detail));
 	}
 
-	// Manual override -- the practicer's own "start a fresh attempt" action (see reasoning above
-	// on why topout/game_over doesn't auto-restart the run the way Speed mode's same-level retry
-	// does).
+	// Manual override -- the practicer's own "start a fresh run" action. Nothing else starts one
+	// over: a topout either continues the run or, past 30 minutes, ends it (see header comment).
 	reset() {
 		this.#status = STATUS.IDLE;
 		this.#currentLevel = null;
@@ -75,6 +76,7 @@ export default class QualifyRunTracker extends EventTarget {
 		this.#splits = {};
 		this.#completedLevels = [];
 		this.#remainingViruses = null;
+		this.#roundOver = false;
 		this.#pendingClearTimestamp = null;
 		this.#qualifySnapshot = null;
 
@@ -87,16 +89,21 @@ export default class QualifyRunTracker extends EventTarget {
 		if (this.#status === STATUS.IDLE) {
 			// The very first level observed after a reset begins the run -- no fixed starting level
 			// is enforced (the practicer resets right before they're about to begin their real
-			// attempt, same as clicking "start").
+			// run, same as clicking "start").
 			this.#status = STATUS.IN_PROGRESS;
 			this.#runStartTime = Date.now();
 		}
 		// A status of ENDED intentionally does *not* resume here -- see the header comment. Only
-		// IDLE (a fresh run) and IN_PROGRESS (an ordinary level transition, handled in
-		// #onRoundEnd) update #currentLevel below.
+		// IDLE (a fresh run) and IN_PROGRESS (a level transition, or a retry after a topout)
+		// update #currentLevel below.
 		if (this.#status !== STATUS.IN_PROGRESS) return;
 
 		this.#currentLevel = level;
+		if (this.#roundOver) {
+			// The new bottle is filling: unknown until it's full, scored as the full count.
+			this.#remainingViruses = null;
+			this.#roundOver = false;
+		}
 		this.#emitUpdate();
 	}
 
@@ -104,6 +111,7 @@ export default class QualifyRunTracker extends EventTarget {
 		if (this.#status !== STATUS.IN_PROGRESS) return;
 
 		this.#remainingViruses = virusCount;
+		this.#roundOver = false;
 		this.#pendingClearTimestamp = null;
 
 		this.#emitUpdate();
@@ -124,6 +132,7 @@ export default class QualifyRunTracker extends EventTarget {
 		} else {
 			return;
 		}
+		this.#roundOver = false;
 
 		if (this.#remainingViruses === 0 && this.#pendingClearTimestamp === null) {
 			this.#pendingClearTimestamp = Date.now();
@@ -134,6 +143,10 @@ export default class QualifyRunTracker extends EventTarget {
 
 	#onRoundEnd({ outcome }) {
 		if (this.#status !== STATUS.IN_PROGRESS) return;
+
+		// The view only polls for the 30:00 mark a few times a second -- catch one crossed since
+		// its last poll before this round's state is cleared below.
+		this.checkQualifySnapshot();
 
 		if (outcome === 'stage_clear') {
 			// pendingClearTimestamp is normally within a fraction of a second of this round_end
@@ -157,14 +170,19 @@ export default class QualifyRunTracker extends EventTarget {
 					: now;
 			this.#splits[this.#currentLevel] = clearedAt - this.#runStartTime;
 			this.#completedLevels.push(this.#currentLevel);
-		} else {
-			// topout / game_over -- ends the tracked run; see header comment.
+			this.#remainingViruses = 0;
+		} else if (this.#qualifySnapshot !== null) {
+			// Topped out with the score already captured; before that it's just a retry (see
+			// header comment).
 			this.#status = STATUS.ENDED;
 			this.#endedAt = Date.now();
 		}
 
+		// The count stays as it is on screen (0 after a clear) until the next round starts, so a
+		// 30:00 landing in between scores what's showing: per direct instruction, a cleared level
+		// counts as that level with 0 left, and one still filling as that level's full count.
+		this.#roundOver = true;
 		this.#pendingClearTimestamp = null;
-		this.#remainingViruses = null;
 
 		this.#emitUpdate();
 	}

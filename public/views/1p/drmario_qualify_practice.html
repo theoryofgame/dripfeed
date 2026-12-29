@@ -334,19 +334,18 @@
 				piecesEnteredThisRound++;
 			});
 
-			// carryAcrossLevels: true -- same reasoning as every other single-player Dr Mario view,
-			// a level clear here is a continuation of the same open-ended run, not a fresh
-			// playthrough.
-			const stats = new LiveMetrics(tracker, { carryAcrossLevels: true });
+			// carryAcrossRetries: a level clear or a retry after a topout both continue the same
+			// open-ended run (see QualifyRunTracker.js), so the per-minute rates carry on too.
+			const stats = new LiveMetrics(tracker, { carryAcrossRetries: true });
 			const qualifyTracker = new QualifyRunTracker(tracker);
 
 			// --- Board-freeze/lookback on run end (topout/game_over) -------------------------------
 			// Reused verbatim from drmario_speed_practice.html -- see that file's own comments
 			// (themselves ported from drmario_speed.html) for the full reasoning. Unlike Speed
-			// practice, there's no "the level set finished" completion state here -- QualifyRunTracker
-			// only ever freezes on an actual topout/game_over (a real qualifying attempt is a single
-			// continuous life -- see QualifyRunTracker.js's header comment), so that's the only
-			// event this needs to watch for.
+			// practice, there's no "the level set finished" completion state here: a topout before
+			// the 30-minute mark freezes the board only until the retry starts, and the run itself
+			// ends (runEnded, with the recap overlay) on the first topout after it -- see
+			// QualifyRunTracker.js's header comment.
 
 			let roundEnded = false;
 			let runEnded = false;

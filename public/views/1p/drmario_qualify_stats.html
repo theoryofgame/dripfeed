@@ -145,10 +145,9 @@
 				piecesEnteredThisRound++;
 			});
 
-			// carryAcrossLevels: true -- same reasoning as every other single-player Dr Mario view,
-			// a level clear here is a continuation of the same open-ended run, not a fresh
-			// playthrough.
-			const stats = new LiveMetrics(tracker, { carryAcrossLevels: true });
+			// carryAcrossRetries: a level clear or a retry after a topout both continue the same
+			// open-ended run (see QualifyRunTracker.js), so the per-minute rates carry on too.
+			const stats = new LiveMetrics(tracker, { carryAcrossRetries: true });
 			const qualifyTracker = new QualifyRunTracker(tracker);
 
 			// No board here, so none of the other practice views' board-freeze/lookback machinery

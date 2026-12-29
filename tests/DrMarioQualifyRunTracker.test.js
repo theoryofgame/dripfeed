@@ -143,37 +143,50 @@ describe('QualifyRunTracker', () => {
 		expect(tracker.getSnapshot().currentLevelElapsedMs).toBe(0);
 	});
 
-	it('ends the run on topout/game_over rather than treating it as a same-level retry', () => {
-		roundTracker.processFrame(frame({ level: 0, virus: 0 })); // round_start
+	it('keeps the run and its clock going through a topout, retrying the same level', () => {
+		populateAndClear(roundTracker, 0, 4, 60000); // level 0 clears at t=60s
+		roundTracker.processFrame(frame({ result: 'stage_clear' }));
+		roundTracker.processFrame(frame({ level: 1, virus: 0 }));
+		roundTracker.processFrame(frame({ level: 1, virus: 8 }));
+
 		jest.setSystemTime(new Date('2024-01-01T00:02:00Z'));
 		roundTracker.processFrame(frame({ result: 'game_over' }));
+		expect(tracker.getSnapshot().status).toBe('in_progress');
+
+		// the clock runs through the game over screen too
+		jest.setSystemTime(new Date('2024-01-01T00:02:30Z'));
+		expect(tracker.getSnapshot().elapsedMs).toBe(150000);
+
+		roundTracker.processFrame(frame({ level: 1, virus: 0 })); // the retry
+		roundTracker.processFrame(frame({ level: 1, virus: 8 }));
+		roundTracker.processFrame(frame({ level: 1, virus: 5 }));
 
 		const snapshot = tracker.getSnapshot();
-		expect(snapshot.status).toBe('ended');
-		expect(snapshot.elapsedMs).toBe(120000);
-
-		// elapsedMs stays frozen even as real time keeps advancing
-		jest.setSystemTime(new Date('2024-01-01T00:05:00Z'));
-		expect(tracker.getSnapshot().elapsedMs).toBe(120000);
+		expect(snapshot.status).toBe('in_progress');
+		expect(snapshot.runStartTime).toBe(Date.parse('2024-01-01T00:00:00Z'));
+		expect(snapshot.currentLevel).toBe(1);
+		expect(snapshot.remainingViruses).toBe(5);
+		expect(snapshot.currentLevelElapsedMs).toBe(90000); // both attempts at level 1
+		expect(snapshot.previousLevelElapsedMs).toBe(60000);
 	});
 
-	it('a fresh round_start after an ended run does not resume it -- only reset() does', () => {
-		roundTracker.processFrame(frame({ level: 0, virus: 0 })); // round_start
-		roundTracker.processFrame(frame({ result: 'topout' })); // round_end -> ended
-		expect(tracker.getSnapshot().status).toBe('ended');
-
-		// RoundTracker itself already begins a new round right after the topout (a real continued
-		// play session would look exactly like this) -- QualifyRunTracker must not resume from
-		// that alone.
+	it('ends the run on a topout once the score is captured, until reset()', () => {
 		roundTracker.processFrame(frame({ level: 0, virus: 0 }));
+		jest.setSystemTime(new Date('2024-01-01T00:30:00Z'));
+		tracker.checkQualifySnapshot();
+		jest.setSystemTime(new Date('2024-01-01T00:32:00Z'));
+		roundTracker.processFrame(frame({ result: 'game_over' }));
+
 		expect(tracker.getSnapshot().status).toBe('ended');
-		expect(tracker.getSnapshot().currentLevel).toBe(0); // unchanged from before the topout
+		jest.setSystemTime(new Date('2024-01-01T00:35:00Z'));
+		roundTracker.processFrame(frame({ level: 0, virus: 0 })); // the game carries on
+		expect(tracker.getSnapshot().status).toBe('ended');
+		expect(tracker.getSnapshot().elapsedMs).toBe(32 * 60000); // frozen
 
 		tracker.reset();
 		expect(tracker.getSnapshot().status).toBe('idle');
 
-		// reset() alone doesn't retroactively attach to the round already in flight -- only the
-		// next genuinely new round boundary (this round ending, then a fresh one starting) does.
+		// reset() doesn't attach to the round already in flight, only to the next one
 		roundTracker.processFrame(frame({ result: 'topout' }));
 		roundTracker.processFrame(frame({ level: 0, virus: 0 }));
 		expect(tracker.getSnapshot().status).toBe('in_progress');
@@ -227,14 +240,62 @@ describe('QualifyRunTracker', () => {
 			});
 		});
 
-		it('stays null forever if the run ends before reaching 30 minutes', () => {
+		it('still captures the score after an earlier topout', () => {
 			roundTracker.processFrame(frame({ level: 5, virus: 0 }));
+			roundTracker.processFrame(frame({ level: 5, virus: 24 }));
 			jest.setSystemTime(new Date('2024-01-01T00:10:00Z'));
 			roundTracker.processFrame(frame({ result: 'game_over' }));
+			roundTracker.processFrame(frame({ level: 5, virus: 0 }));
+			roundTracker.processFrame(frame({ level: 5, virus: 24 }));
+			roundTracker.processFrame(frame({ level: 5, virus: 20 }));
 
+			jest.setSystemTime(new Date('2024-01-01T00:30:00Z'));
 			tracker.checkQualifySnapshot();
 
-			expect(tracker.getSnapshot().qualifySnapshot).toBeNull();
+			expect(tracker.getSnapshot().qualifySnapshot).toEqual({
+				level: 5,
+				remainingViruses: 20,
+			});
+		});
+
+		// 30:00 landing between rounds scores whatever is on screen at that moment.
+		it.each([
+			['a cleared level still showing', 'stage_clear', null, 5, 0],
+			['the next level filling', 'stage_clear', 6, 6, 28],
+			['a game over screen', 'game_over', null, 5, 3],
+			['the retry filling', 'game_over', 5, 5, 24],
+		])('scores %s', (_label, result, nextLevel, level, remainingViruses) => {
+			roundTracker.processFrame(frame({ level: 5, virus: 0 }));
+			roundTracker.processFrame(frame({ level: 5, virus: 24 }));
+			roundTracker.processFrame(frame({ level: 5, virus: 3 }));
+			jest.setSystemTime(new Date('2024-01-01T00:29:58Z'));
+			roundTracker.processFrame(frame({ level: 5, result }));
+			if (nextLevel !== null) {
+				roundTracker.processFrame(frame({ level: nextLevel, virus: 0 }));
+				roundTracker.processFrame(frame({ level: nextLevel, virus: 7 }));
+			}
+
+			jest.setSystemTime(new Date('2024-01-01T00:30:00Z'));
+			tracker.checkQualifySnapshot();
+
+			expect(tracker.getSnapshot().qualifySnapshot).toEqual({
+				level,
+				remainingViruses,
+			});
+		});
+
+		it('captures the score from a round that ends just past 30:00, before the next poll', () => {
+			roundTracker.processFrame(frame({ level: 5, virus: 0 }));
+			roundTracker.processFrame(frame({ level: 5, virus: 24 }));
+			roundTracker.processFrame(frame({ level: 5, virus: 3 }));
+			jest.setSystemTime(new Date('2024-01-01T00:30:00.100Z'));
+			roundTracker.processFrame(frame({ result: 'game_over' }));
+
+			expect(tracker.getSnapshot().qualifySnapshot).toEqual({
+				level: 5,
+				remainingViruses: 3,
+			});
+			expect(tracker.getSnapshot().status).toBe('ended');
 		});
 	});
 
