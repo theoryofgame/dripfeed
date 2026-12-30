@@ -33,6 +33,16 @@
 			#header-section input[type='text'] {
 				width: 320px;
 			}
+			#join-link {
+				width: 480px;
+			}
+			h4 {
+				font-size: 0.9rem;
+				margin: 12px 0 4px;
+			}
+			details {
+				margin: 12px 0;
+			}
 			.hint {
 				color: #999;
 				font-size: 0.85rem;
@@ -103,26 +113,54 @@
 		</section>
 
 		<section id="players-section">
-			<h3>2. Attach players</h3>
+			<h3>2. Players</h3>
 			<p class="hint">
-				Each player's own account secret (the same one they use for
-				producer.html) -- no coordination needed with them beyond this. Not
-				saved, since these belong to whoever is racing this round.
+				Send players this link. It opens their producer page set up to join your
+				race; they connect with their own secret, then show up below. Nothing of
+				theirs is on stream until you give them a slot.
 			</p>
 			<div class="player-row">
+				<input
+					id="join-link"
+					type="text"
+					readonly
+					aria-label="Join link"
+					placeholder="Connect first"
+				/>
+				<button id="join-link-copy">Copy</button>
+			</div>
+			<div class="player-row">
 				<strong>Player 1</strong>
-				<input id="player1-secret" type="text" autocomplete="off" />
-				<button id="player1-attach">Attach</button>
 				<span class="status-dot" id="player1-status"></span>
 				<span class="player-login" id="player1-login"></span>
+				<button id="player1-clear">Remove from slot</button>
 			</div>
 			<div class="player-row">
 				<strong>Player 2</strong>
-				<input id="player2-secret" type="text" autocomplete="off" />
-				<button id="player2-attach">Attach</button>
 				<span class="status-dot" id="player2-status"></span>
 				<span class="player-login" id="player2-login"></span>
+				<button id="player2-clear">Remove from slot</button>
 			</div>
+			<h4>Waiting for a slot</h4>
+			<div id="joined-players"></div>
+			<details>
+				<summary>Attach by secret instead</summary>
+				<p class="hint">
+					Only for accounts you run yourself, like the ones on a local server. A
+					player's secret gives full control of their broadcast, so don't ask
+					for it. Not saved.
+				</p>
+				<div class="player-row">
+					<label for="player1-secret">Player 1</label>
+					<input id="player1-secret" type="text" autocomplete="off" />
+					<button id="player1-attach">Attach</button>
+				</div>
+				<div class="player-row">
+					<label for="player2-secret">Player 2</label>
+					<input id="player2-secret" type="text" autocomplete="off" />
+					<button id="player2-attach">Attach</button>
+				</div>
+			</details>
 			<p class="hint">
 				Something odd happen? Download that player's last 10 minutes of frames,
 				to replay with <code>node scripts/drmario_replay.js &lt;file&gt;</code>.

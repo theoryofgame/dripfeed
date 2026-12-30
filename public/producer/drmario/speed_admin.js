@@ -1,7 +1,7 @@
 // Wiring for speed_admin.html: the private control surface for a Dr Mario "Speed" race,
-// completely separate from what's on stream (drmario_speed.html). Attaches two independently-
-// connected players (each still just running today's ordinary, unmodified producer.html) to race
-// slots by secret, configures the level set/best-of format, and calls race results manually --
+// completely separate from what's on stream (drmario_speed.html). Puts two independently-connected
+// players (each running the ordinary producer.html) in the race's slots, normally picked from the
+// players who joined by this account's login, configures the level set/best-of format, and calls race results manually --
 // see DrMarioSpeedRoom.js for why race-winner detection can't be automatic.
 
 import Connection from '/js/connection.js';
@@ -81,6 +81,59 @@ document.getElementById('admin-disconnect').addEventListener('click', () => {
 		.getElementById(`player${slot + 1}-frame-log`)
 		.addEventListener('click', () => send(['requestFrameLog', slot]));
 });
+
+['player1', 'player2'].forEach((key, slot) => {
+	document
+		.getElementById(`${key}-clear`)
+		.addEventListener('click', () => send(['clearPlayer', slot]));
+});
+
+const joinLinkInput = document.getElementById('join-link');
+document
+	.getElementById('join-link-copy')
+	.addEventListener('click', async () => {
+		if (!joinLinkInput.value) return;
+		joinLinkInput.select();
+		try {
+			await navigator.clipboard.writeText(joinLinkInput.value);
+		} catch (_err) {
+			// no clipboard access (e.g. plain http) -- it's selected, ready for Ctrl+C
+		}
+	});
+
+// Everyone who joined and has no slot yet. Names come from other users: textContent only.
+function renderJoinedPlayers(state) {
+	const slotted = new Set(state.players.map(({ id }) => id));
+	const waiting = state.joined.filter(({ id }) => !slotted.has(id));
+
+	const rows = waiting.map(player => {
+		const row = document.createElement('div');
+		row.className = 'player-row';
+
+		const name = document.createElement('span');
+		name.className = 'player-login';
+		name.textContent =
+			player.displayName && player.displayName !== player.login
+				? `${player.displayName} (${player.login})`
+				: player.login;
+		row.append(name);
+
+		[0, 1].forEach(slot => {
+			const button = document.createElement('button');
+			button.textContent = `Make Player ${slot + 1}`;
+			button.addEventListener('click', () =>
+				send(['assignPlayer', slot, player.id])
+			);
+			row.append(button);
+		});
+
+		return row;
+	});
+
+	const list = document.getElementById('joined-players');
+	list.replaceChildren(...rows);
+	if (!rows.length) list.textContent = 'Nobody waiting';
+}
 
 // Player secret inputs are deliberately not persisted -- they belong to whoever is racing this
 // particular round, not to this admin page's own setup.
@@ -163,6 +216,9 @@ function renderState(state) {
 		syncInput.value = state.syncWindowSeconds;
 	}
 
+	joinLinkInput.value = `${location.origin}/producer/drmario/producer.html?race=${encodeURIComponent(state.hostLogin)}`;
+	renderJoinedPlayers(state);
+
 	state.players.forEach((player, slot) => {
 		const key = `player${slot + 1}`;
 		const statusEl = document.getElementById(`${key}-status`);
@@ -171,6 +227,7 @@ function renderState(state) {
 		statusEl.className = player.id
 			? `status-dot ${player.connected ? 'connected' : 'disconnected'}`
 			: 'status-dot';
-		loginEl.textContent = player.login || '';
+		loginEl.textContent = player.login || '(empty)';
+		document.getElementById(`${key}-clear`).disabled = !player.id;
 	});
 }

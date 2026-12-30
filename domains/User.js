@@ -35,7 +35,9 @@ class User extends EventEmitter {
 		// this user's own producer connection.
 		this.drmario_speed_room = new DrMarioSpeedRoom(this);
 		this.drmario_speed_attachment = null; // { room, slot } | null -- set/cleared from the
-		// outside by DrMarioSpeedRoom.setPlayer(), not initiated by this user's own connection
+		// outside by DrMarioSpeedRoom, not initiated by this user's own connection
+		this.drmario_speed_joined = null; // the DrMarioSpeedRoom this user's producer asked to
+		// join (see setDrMarioProducerConnection), whether or not its admin gave them a slot
 
 		// match room links this user to the host room of another user
 		this.match_room = null;
@@ -141,9 +143,20 @@ class User extends EventEmitter {
 
 	// Simpler than setProducerConnection: Dr Mario versus has no match-room path (see
 	// DrMarioProducer.js), so there's no match/competition/target_user to thread through.
-	setDrMarioProducerConnection(conn) {
+	// speed_host: the user whose Speed race this producer asked to join, if any. Reconnecting
+	// without one (or with another) leaves the race joined before.
+	setDrMarioProducerConnection(conn, { speed_host = null } = {}) {
 		this.addConnection(conn);
 		this.drmario_producer.setConnection(conn);
+
+		const room = speed_host?.getDrMarioSpeedRoom() ?? null;
+
+		if (this.drmario_speed_joined && this.drmario_speed_joined !== room) {
+			this.drmario_speed_joined.removeJoinedPlayer(this);
+		}
+
+		this.drmario_speed_joined = room;
+		room?.addJoinedPlayer(this);
 	}
 
 	getDrMarioProducer() {
@@ -213,6 +226,8 @@ class User extends EventEmitter {
 		// send message to all connections in all rooms that rooms are going away
 		this.private_room.close(reason);
 		this.host_room.close(reason);
+		this.drmario_private_room.close(reason);
+		this.drmario_speed_room.close(reason);
 	}
 
 	setTwitchToken(token) {
@@ -362,11 +377,27 @@ class User extends EventEmitter {
 		}
 	}
 
+	// A Speed race can still need a user who has no connection of their own: a host whose players
+	// are already waiting, or a player given a slot well before they connect. Expiring either
+	// would leave the race holding a dead User object while their next connection gets a new one.
+	_isNeededBySpeedRace() {
+		return (
+			this.drmario_speed_room.hasConnectedPlayers() ||
+			this.drmario_speed_attachment?.room.owner.connections.size > 0
+		);
+	}
+
 	_onExpired() {
+		if (this._isNeededBySpeedRace()) {
+			this.checkScheduleDestroy();
+			return;
+		}
+
 		console.log(`User ${this.login} is expiring`);
 
 		this.destroy_to = clearTimeout(this.destroy_to);
 		this.leave_room_to = clearTimeout(this.leave_room_to);
+		this.drmario_speed_attachment?.room.detachUser(this);
 		this.closeRooms('expired');
 		this.emit('expired');
 		this._disconnectFromTwitchChat();

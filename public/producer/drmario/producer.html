@@ -158,9 +158,8 @@
 		<p class="hint">
 			Captures a Dr. Mario feed and streams it to the server for broadcast. This
 			page works the same way whether you're broadcasting solo or racing in
-			Speed mode -- Speed attachment is configured entirely by the race admin
-			elsewhere, nothing to set up here. See CLAUDE.md for the rest of the
-			roadmap.
+			Speed mode -- to race, just fill in the organizer's login under
+			"Broadcast" below.
 		</p>
 
 		<section id="controls">
@@ -298,10 +297,21 @@
 			<h3>2. Broadcast</h3>
 			<p class="hint">
 				Your account secret (same one used for the Tetris producer). Saved
-				automatically.
+				automatically. Never share it: to join a Speed race (single-player
+				layout), enter the organizer's login instead, and they'll put you in the
+				race. Leave that blank to broadcast on your own.
 			</p>
 			<label for="secret">Secret</label>
 			<input id="secret" type="text" autocomplete="off" />
+			<span id="race-host-row">
+				<label for="race-host">Speed race organizer</label>
+				<input
+					id="race-host"
+					type="text"
+					placeholder="their login (optional)"
+					autocomplete="off"
+				/>
+			</span>
 			<button id="connect">Connect</button>
 			<button id="disconnect">Disconnect</button>
 			<span id="broadcast-status" class="disconnected">Disconnected</span>

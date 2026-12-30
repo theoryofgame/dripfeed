@@ -45,6 +45,10 @@ const PLAYER2_NAME_STORAGE_KEY = 'drmario_producer_player2_name';
 const EVENT_NAME_STORAGE_KEY = 'drmario_producer_event_name';
 const ROUND_NAME_STORAGE_KEY = 'drmario_producer_round_name';
 const SINGLE_PLAYER_NAME_STORAGE_KEY = 'drmario_producer_single_player_name';
+const RACE_HOST_STORAGE_KEY = 'drmario_producer_race_host';
+
+// ?race=<login>: the join link a Speed organizer shares (see speed_admin.js).
+const raceLinkHost = new URLSearchParams(location.search).get('race')?.trim();
 
 function loadFromStorage(key) {
 	try {
@@ -98,7 +102,10 @@ let calibration = loadCalibration();
 // single-player-shaped frames to a versus view expecting `layout: 'versus'`, which just ignores
 // them, making the broadcast look dead. Persisted the same way calibration/secret already are,
 // defaulting to versus (this page's original hardcoded-only mode) when nothing's been saved yet.
-layoutSelect.value = loadFromStorage(LAYOUT_STORAGE_KEY) || LAYOUT.VERSUS;
+// A race link always means single-player.
+layoutSelect.value = raceLinkHost
+	? LAYOUT.SINGLE_PLAYER
+	: loadFromStorage(LAYOUT_STORAGE_KEY) || LAYOUT.VERSUS;
 
 const ocr = new DrMarioOCR({ layout: layoutSelect.value, calibration });
 
@@ -242,9 +249,11 @@ const singlePlayerNameSection = document.getElementById(
 );
 const playerNamesSection = document.getElementById('player-names-section');
 const eventInfoSection = document.getElementById('event-info-section');
+const raceHostRow = document.getElementById('race-host-row');
 function updateSectionVisibility() {
 	const isVersus = layoutSelect.value === LAYOUT.VERSUS;
 	singlePlayerNameSection.style.display = isVersus ? 'none' : '';
+	raceHostRow.style.display = isVersus ? 'none' : '';
 	playerNamesSection.style.display = isVersus ? '' : 'none';
 	eventInfoSection.style.display = isVersus ? '' : 'none';
 }
@@ -409,6 +418,10 @@ const secretInput = document.getElementById('secret');
 const statusEl = document.getElementById('broadcast-status');
 secretInput.value = loadFromStorage(SECRET_STORAGE_KEY) || '';
 
+const raceHostInput = document.getElementById('race-host');
+raceHostInput.value =
+	raceLinkHost || loadFromStorage(RACE_HOST_STORAGE_KEY) || '';
+
 let producerConnection = null;
 
 function setStatus(text, connected) {
@@ -422,19 +435,35 @@ document.getElementById('connect').addEventListener('click', () => {
 
 	saveToStorage(SECRET_STORAGE_KEY, secret);
 
+	const typedHost = raceHostInput.value.trim();
+	saveToStorage(RACE_HOST_STORAGE_KEY, typedHost || null);
+	// Speed races are single-player only, and the field is hidden in versus.
+	const raceHost = layoutSelect.value === LAYOUT.VERSUS ? '' : typedHost;
+
 	if (producerConnection) {
 		producerConnection.close();
 	}
 
 	const wsProtocol = location.protocol.match(/^https/i) ? 'wss:' : 'ws:';
-	const url = `${wsProtocol}//${location.host}/ws/room/drmario/producer/${secret}`;
+	const url = `${wsProtocol}//${location.host}/ws/room/drmario/${
+		raceHost ? `u/${encodeURIComponent(raceHost)}/` : ''
+	}producer/${secret}`;
+	const connectedText = raceHost
+		? `Connected, joined ${raceHost}'s Speed race`
+		: 'Connected';
 
 	producerConnection = new Connection(url);
-	producerConnection.onOpen = () => setStatus('Connected', true);
+	producerConnection.onOpen = () => setStatus(connectedText, true);
 	producerConnection.onBreak = () =>
 		setStatus('Connection lost, retrying...', false);
-	producerConnection.onResume = () => setStatus('Connected', true);
-	producerConnection.onKicked = reason => setStatus(`Kicked: ${reason}`, false);
+	producerConnection.onResume = () => setStatus(connectedText, true);
+	producerConnection.onKicked = reason =>
+		setStatus(
+			reason === 'race_host_not_found'
+				? `No user with the login "${raceHost}" -- check it with the organizer`
+				: `Kicked: ${reason}`,
+			false
+		);
 
 	setStatus('Connecting...', false);
 });

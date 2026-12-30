@@ -17,11 +17,16 @@ const MAX_SYNC_WINDOW_SECONDS = 60;
 // Key design point: a Dr Mario producer connection only ever emits JSON frames -- nothing
 // server-side tracks game/score state the way Tetris's Game/Producer does. So attaching a player
 // to a slot doesn't require *that player's own connection* to "join" anything via a special URL
-// (unlike Tetris's u/<login>/producer1 convention) -- the admin instead tells the room "player 1
-// = this secret," the room resolves it via the same UserDAO.getUserBySecret() lookup the view
-// path already uses, and subscribes to that user's existing producer connection going forward
-// (see User.js's drmario_speed_attachment / _handleDrMarioProducerMessage). Players never see
-// anything new: they keep using producer.html exactly as it already works.
+// (unlike Tetris's u/<login>/producer1 convention) -- the room only needs to know which user to
+// put in a slot, and subscribes to that user's existing producer connection going forward (see
+// User.js's drmario_speed_attachment / _handleDrMarioProducerMessage).
+//
+// Two ways for the admin to pick that user:
+// - The player joins by the host's login from producer.html (/ws/room/drmario/u/<login>/producer/
+//   <their own secret>). That only puts them on the admin's list of joined players
+//   (addJoinedPlayer); nothing of theirs is shown until the admin gives them a slot
+//   (assignPlayer), since anyone with an account can join. No secret changes hands.
+// - By the player's secret (setPlayer), for a local server where the organizer has them all.
 //
 // Race-winner detection is deliberately manual (recordRaceResult, admin-driven), never inferred
 // from game state -- the server only ever relays frames here, same as everywhere else in this
@@ -46,6 +51,8 @@ class DrMarioSpeedRoom extends Room {
 		this.syncEnabled = true;
 		this.players = [{ user: null }, { user: null }];
 		this._playerCloseListeners = [null, null];
+		// Players connected with this room as their race: user -> their producer 'close' listener.
+		this.joined = new Map();
 
 		this.handleAdminMessage = this.handleAdminMessage.bind(this);
 	}
@@ -96,12 +103,81 @@ class DrMarioSpeedRoom extends Room {
 		this._playerCloseListeners[slot] = null;
 	}
 
+	// Frees whichever slot the user holds here, if any.
+	detachUser(user) {
+		const slot = this.players.findIndex(player => player.user === user);
+		if (slot < 0) return;
+
+		this.#detachSlot(slot);
+		this.sendStateToAdmin();
+	}
+
+	addJoinedPlayer(user) {
+		if (!this.joined.has(user)) {
+			// Only the list entry goes on a disconnect: a slot is kept, so a player whose
+			// connection drops mid-race comes straight back into it.
+			const onProducerClose = () => {
+				this.#forgetJoined(user);
+				this.sendStateToAdmin();
+			};
+			this.joined.set(user, onProducerClose);
+			user.getDrMarioProducer().once('close', onProducerClose);
+		}
+
+		this.sendStateToAdmin();
+	}
+
+	// The player left for good (reconnected without joining this race), so their slot goes too.
+	removeJoinedPlayer(user) {
+		this.#forgetJoined(user);
+		this.detachUser(user);
+		this.sendStateToAdmin();
+	}
+
+	#forgetJoined(user) {
+		const listener = this.joined.get(user);
+		if (!listener) return;
+
+		user.getDrMarioProducer().off('close', listener);
+		this.joined.delete(user);
+	}
+
+	hasConnectedPlayers() {
+		return (
+			this.joined.size > 0 ||
+			this.players.some(({ user }) =>
+				user?.getDrMarioProducer().hasConnection()
+			)
+		);
+	}
+
 	async setPlayer(slot, secret) {
 		this.assertValidSlot(slot);
 
 		const user = await UserDAO.getUserBySecret(secret);
 		if (!user) return;
 
+		this.#attachSlot(slot, user);
+	}
+
+	// By user id, and only for players who joined this race themselves.
+	assignPlayer(slot, userId) {
+		this.assertValidSlot(slot);
+
+		const user = [...this.joined.keys()].find(({ id }) => id === userId);
+		if (!user) return;
+
+		this.#attachSlot(slot, user);
+	}
+
+	clearPlayer(slot) {
+		this.assertValidSlot(slot);
+		this.#detachSlot(slot);
+	}
+
+	#attachSlot(slot, user) {
+		// A user feeds one slot at a time, in this room or any other.
+		user.drmario_speed_attachment?.room.detachUser(user);
 		this.#detachSlot(slot);
 
 		this.players[slot].user = user;
@@ -188,6 +264,16 @@ class DrMarioSpeedRoom extends Room {
 
 				case 'setPlayer': {
 					await this.setPlayer(...args);
+					break;
+				}
+
+				case 'assignPlayer': {
+					this.assignPlayer(...args);
+					break;
+				}
+
+				case 'clearPlayer': {
+					this.clearPlayer(...args);
 					break;
 				}
 
@@ -287,6 +373,12 @@ class DrMarioSpeedRoom extends Room {
 			syncWindowSeconds: this.syncWindowSeconds,
 			syncEnabled: this.syncEnabled,
 			victories: [...this.victories],
+			hostLogin: this.owner.login,
+			joined: [...this.joined.keys()].map(user => ({
+				id: user.id,
+				login: user.login,
+				displayName: user.display_name,
+			})),
 			players: this.players.map(({ user }) =>
 				user
 					? {
@@ -309,6 +401,10 @@ class DrMarioSpeedRoom extends Room {
 		super.close(reason);
 
 		[0, 1].forEach(slot => this.#detachSlot(slot));
+		[...this.joined.keys()].forEach(user => {
+			this.#forgetJoined(user);
+			user.drmario_speed_joined = null;
+		});
 
 		if (this.admin) {
 			this.admin.kick(reason);

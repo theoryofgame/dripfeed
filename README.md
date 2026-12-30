@@ -77,7 +77,7 @@ Keep the producer in its own window, not a background tab: browsers throttle bac
 
 Other pages, all under `/producer/drmario/`:
 
-- **`speed_admin.html`**: runs a Speed race. Attach two players by their secrets, set the level set and best-of, call race results. Point the `drmario_speed` view at the *organizer's* secret.
+- **`speed_admin.html`**: runs a Speed race. Send players the join link it shows, give two of them a slot, set the level set and best-of, call race results. Point the `drmario_speed` view at the *organizer's* secret.
 - **`practice_admin.html`**: sets the level set and resets runs for the practice layouts.
 - **`harness.html`**: a standalone OCR testing page with no server connection. Useful for checking a capture setup.
 

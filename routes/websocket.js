@@ -11,6 +11,21 @@ function passThrough(cb) {
 	cb();
 }
 
+// A login from a URL, as typed by a person: logins are normally lowercase, so fall back to that.
+async function getUserByTypedLogin(encoded) {
+	let login;
+	try {
+		login = decodeURIComponent(encoded).trim();
+	} catch (_err) {
+		return null; // malformed escape
+	}
+
+	return (
+		(await UserDAO.getUserByLogin(login)) ||
+		(await UserDAO.getUserByLogin(login.toLowerCase()))
+	);
+}
+
 export default function init(server, wss) {
 	// Only the handshake differs (see its module); its connections are still emitted on wss below.
 	const drMarioWss = createDrMarioSocketServer();
@@ -210,7 +225,7 @@ export default function init(server, wss) {
 		}
 
 		m = request.nc_url.pathname.match(
-			/^\/ws\/room\/drmario\/producer\/([a-zA-Z0-9-]+)/
+			/^\/ws\/room\/drmario\/(?:u\/([^/]+)\/)?producer\/([a-zA-Z0-9-]+)/
 		);
 
 		request.is_drmario_secret_producer = !!m;
@@ -221,7 +236,8 @@ export default function init(server, wss) {
 			}
 
 			request.drmario.producer = {
-				connecting_user_secret: m[1],
+				speed_host_login: m[1], // set when joining that user's Speed race
+				connecting_user_secret: m[2],
 			};
 
 			const connecting_user = await UserDAO.getUserBySecret(
@@ -500,7 +516,21 @@ export default function init(server, wss) {
 			room.addView(connection);
 		} else if (request.is_drmario_secret_producer) {
 			console.log(`Dr Mario Secret Producer for ${user.login}`);
-			user.setDrMarioProducerConnection(connection);
+			const { speed_host_login } = request.drmario.producer;
+			let speed_host = null;
+
+			if (speed_host_login) {
+				speed_host = await getUserByTypedLogin(speed_host_login);
+				if (ws.readyState !== 1) return;
+
+				// Kicked rather than refused at the upgrade, so the producer page can say why.
+				if (!speed_host) {
+					connection.kick('race_host_not_found');
+					return;
+				}
+			}
+
+			user.setDrMarioProducerConnection(connection, { speed_host });
 		} else if (request.is_drmario_speed_secret_admin) {
 			console.log(`DrMarioSpeedRoom: ${user.login}: Admin connected`);
 			user.getDrMarioSpeedRoom().setAdmin(connection);
