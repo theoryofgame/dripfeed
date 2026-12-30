@@ -1,5 +1,5 @@
 // The site's own name and links, available to every EJS view as `site`.
-const repo_url = 'https://github.com/theoryofgame/drmariotrischamps';
+const repo_url = 'https://github.com/theoryofgame/dripfeed';
 
 export default {
 	name: 'Drip Feed',

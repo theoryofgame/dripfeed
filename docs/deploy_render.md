@@ -4,13 +4,19 @@
 
 ## First deploy
 
-1. **Register a Twitch app** at <https://dev.twitch.tv/console/apps>. For now, set its OAuth Redirect URL to `http://localhost:5000/auth/twitch/callback`. Keep the Client ID and a new Client Secret at hand.
+1. **Register a Twitch app** at <https://dev.twitch.tv/console/apps>. Set its OAuth Redirect URL to `https://dripfeed.stream/auth/twitch/callback`; it has to match exactly. Keep the Client ID and a new Client Secret at hand.
 2. **Check the region** in `render.yaml` (`ohio`, in two places). It can't be changed once created.
 3. **Create the Blueprint**: in the [Render Dashboard](https://dashboard.render.com), choose New > Blueprint and pick this repo. Enter the Twitch Client ID and Client Secret when asked. The database tables are created before the site starts.
-4. **Point Twitch at the site**: copy the site's address from the Dashboard and add `https://<address>/auth/twitch/callback` to the Twitch app's redirect URLs. It has to match exactly.
-5. **Try it**: log in, open the capture page, and open one of your layouts.
+4. **Point the domain at Render**: in the domain's DNS settings, remove the existing `A` and `AAAA` records for `@` and any record for `www` (they lead to the registrar's parking page), then add the two below. Leave any email (`MX`, `TXT`) records alone. Then press Verify next to the domain, under Custom Domains in the site's Settings on Render.
 
-If you add a custom domain later, add its callback URL to the Twitch app too.
+   | Type | Name | Value |
+   | --- | --- | --- |
+   | `A` | `@` | `216.24.57.1` |
+   | `CNAME` | `www` | the site's `onrender.com` address, shown in the Dashboard |
+
+5. **Try it** at <https://dripfeed.stream>: log in, open the capture page, and open one of your layouts.
+
+Until the domain works, the site is at its `onrender.com` address. Logging in there needs that address's own `/auth/twitch/callback` added to the Twitch app too. Give out only `dripfeed.stream` links: logins and saved calibration stay with the address they were made on.
 
 ## Updating the site
 
@@ -24,8 +30,8 @@ Discord and Google logins work too. A login button only appears once that provid
 
 | Provider | Settings | Redirect URL |
 | --- | --- | --- |
-| Discord | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | `https://<address>/auth/discord/callback` |
-| Google | `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET`, `GOOGLE_AUTH_REDIRECT_URL` (the redirect URL itself) | `https://<address>/auth/google/callback` |
+| Discord | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | `https://dripfeed.stream/auth/discord/callback` |
+| Google | `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET`, `GOOGLE_AUTH_REDIRECT_URL` (the redirect URL itself) | `https://dripfeed.stream/auth/google/callback` |
 
 ## When to use a bigger plan
 

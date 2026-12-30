@@ -17,6 +17,8 @@ services:
     preDeployCommand: node scripts/setup_db.js
     startCommand: npm start
     healthCheckPath: /healthz
+    domains:
+      - dripfeed.stream # Render adds www. itself, redirecting to this
     envVars:
       - key: DATABASE_URL
         fromDatabase:

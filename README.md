@@ -2,7 +2,7 @@
 
 **Live stats and layouts for NES Dr. Mario streamers.**
 
-Drip Feed (repo name: `drmariotrischamps`) is a browser-based capture, broadcast and rendering system for **NES Dr. Mario**, built as a fork of [NESTrisChamps](https://github.com/nestrischamps/nestrischamps).
+Drip Feed is a browser-based capture, broadcast and rendering system for **NES Dr. Mario**, built as a fork of [NESTrisChamps](https://github.com/nestrischamps/nestrischamps).
 
 A capture page reads the game straight off your video feed: the bottle, the next pill, the score panel and round results. It streams that game state to a server, which rebroadcasts it to one or more layouts. Each layout is a 1280x720 HTML page you drop into [OBS](https://obsproject.com/) as a [Browser Source](https://obsproject.com/wiki/Sources-Guide#browsersource). Because the layouts receive game *data* rather than video, they can redraw the bottles from scratch with the real NES sprite art and compute live stats on top.
 
@@ -92,8 +92,8 @@ The first three also work without logging in, by pasting your account's secret, 
 You need [Node.js](https://nodejs.org/) 24 and a local [Postgres](https://www.postgresql.org/) database.
 
 ```bash
-git clone https://github.com/theoryofgame/drmariotrischamps.git
-cd drmariotrischamps
+git clone https://github.com/theoryofgame/dripfeed.git
+cd dripfeed
 npm install
 ```
 
