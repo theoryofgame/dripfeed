@@ -17,6 +17,7 @@ export const BOARD_COLORS = {
 	floor: '#747474',
 	height: '#747474', // BBBBBB',
 	tetris_ready: '#9F5DC3',
+	covered: '#EF4444',
 	clean_slope: '#53BAB2',
 	double_well: '#F8F81B',
 	drought: 'orange',
@@ -52,6 +53,18 @@ export const DAS_THRESHOLDS = {
 export const DROUGHT_PANIC_THRESHOLD = 13;
 export const EFF_LINE_VALUES = [0, 40, 50, 100, 300];
 export const SCORE_BASES = [0, 40, 100, 300, 1200]; // equivalent to EFF_LINE_VALUES.map((v, i) => v * i)
+
+export function getEfficiencyRatio(efficiency) {
+	if (!Number.isFinite(efficiency) || efficiency <= EFF_LINE_VALUES[1]) {
+		return 0;
+	}
+
+	const ratio =
+		(efficiency - EFF_LINE_VALUES[1]) /
+		(EFF_LINE_VALUES[4] - EFF_LINE_VALUES[1]);
+
+	return Math.min(1, ratio);
+}
 
 export const CLEAR_ANIMATION_NUM_FRAMES = 7;
 
@@ -178,7 +191,7 @@ function _getRunwayForLevel(start_level, thresholds_lines) {
 			[target_lines + 3]: 0,
 		};
 
-		for (let lines = target_lines; lines--; ) {
+		for (let lines = target_lines; lines--;) {
 			let best_score = 0;
 
 			for (let clear = 4; clear > 0; clear--) {

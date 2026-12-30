@@ -6,6 +6,7 @@
 	"type": "module",
 	"scripts": {
 		"start": "node -r dotenv/config server.js",
+		"dev": "node --watch -r dotenv/config server.js",
 		"session": "node -r dotenv/config scripts/set_session_ids.js",
 		"test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
 		"prepare": "husky install",
@@ -31,8 +32,6 @@
 	"dependencies": {
 		"@aws-sdk/client-s3": "^3.1176.0",
 		"@aws-sdk/lib-storage": "^3.1176.0",
-		"@twurple/api": "^8.2.0",
-		"@twurple/auth": "^8.2.0",
 		"@twurple/chat": "^8.2.0",
 		"connect-pg-simple": "10.0.0",
 		"convict": "^6.2.5",
@@ -72,6 +71,6 @@
 	},
 	"overrides": {
 		"glob": "$glob",
-		"minimatch": "^11.0.9"
+		"minimatch": "^11.0.10"
 	}
 }

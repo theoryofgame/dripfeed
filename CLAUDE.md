@@ -20,7 +20,7 @@ This fork (`drmariotrischamps`, forked from `nestrischamps/nestrischamps`) is ad
 - Prettier runs automatically on staged files via a Husky `pre-commit` hook (`pretty-quick --staged`) — formatting (tabs, single quotes, semicolons) is enforced at commit time, not just CI
 - `npm run session` — utility script to set local session ids for dev/testing
 - Local Postgres DB: apply `setup/db.sql`, plus any dated migration files in `setup/` in chronological order (e.g. `20250630.sql`) for schema changes not yet folded into `db.sql`
-- Docker: `docker/build.sh` then `docker/run.sh` (docker-compose) spins up the app + a local Postgres container; see `docker/docker-compose.yml` for expected env vars
+- Docker: `docker compose up --build` spins up the app, Postgres, and self-hosted PeerJS/coturn containers; see `compose.yml` and `.env.example` for env vars, `docs/self_hosting.md` for details
 
 Required `.env` vars for local dev: `DATABASE_URL` (Postgres connection URI) and optionally `FF_SAVE_GAME_FRAMES=1` (persists captured game frames to `./games/` for replay/analysis). Full config schema (all env vars, including Twitch/Discord/Google OAuth, S3 game-frame storage, TURN server) lives in `modules/config.js` (uses `convict`) — that file is the source of truth for every env var the app reads.
 
@@ -44,7 +44,7 @@ Read this file first when touching anything connection-related; the in-memory do
 
 ### Server-side domain model (`domains/`) — all in-memory, no per-connection persistence
 
-- **`User`** (`domains/User.js`): one instance per logged-in user, kept alive in memory while it has active connections (auto-expires 30 min after last connection closes — see `checkScheduleDestroy`). Owns a `Producer`, a `PrivateRoom`, and a `MatchRoom`, and optionally joins another user's `MatchRoom` for head-to-head play. Also owns the optional Twitch chat client (`@twurple`) relaying chat/sub/raid events to connected clients.
+- **`User`** (`domains/User.js`): one instance per logged-in user, kept alive in memory while it has active connections (auto-expires 30 min after last connection closes — see `checkScheduleDestroy`). Owns a `Producer`, a `PrivateRoom`, and a `MatchRoom`, and optionally joins another user's `MatchRoom` for head-to-head play. Also joins the user's Twitch channel on the shared anonymous, read-only chat client (`modules/TwitchChat.js`, `@twurple/chat`), relaying chat events to connected clients.
 - **`Producer`** (`domains/Producer.js`): wraps the capture-page WebSocket connection for a user. Parses incoming binary game frames vs JSON control messages, and owns the current `Game` instance (`modules/Game.js`), recreating it whenever a new game start is detected in the frame stream.
 - **`Room`** (`domains/Room.js`, base class) / **`PrivateRoom`** / **`MatchRoom`**: fan out producer messages to connected view (renderer) connections. `MatchRoom` is the interesting one — it models up to `MAX_PLAYERS` (16) player slots, an admin control connection, auto-join logic, best-of-N/victories tracking, and a large command switch (`handleAdminMessage`) that is the actual protocol for the match-room admin UI.
 - **`Connection`** (`modules/Connection.js`): thin `EventEmitter` wrapper around a raw `ws` socket — handles ping/pong keepalive, binary-vs-JSON message decoding (binary always means a game frame, decoded via `public/js/BinaryFrame.js`), and a "kick" sequence (send `_kick`, close, then hard-destroy after a delay so the client has time to see the message).

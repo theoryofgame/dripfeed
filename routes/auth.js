@@ -3,6 +3,7 @@ import { ulid } from 'ulid';
 import got from 'got';
 
 import middlewares from '../modules/middlewares.js';
+import { getSafeRedirectPath } from '../modules/redirect.js';
 
 import { OAuth2Client as GoogleOAuth2Client } from 'google-auth-library';
 import config from '../modules/config.js';
@@ -16,7 +17,7 @@ const googleOAuth2Client = new GoogleOAuth2Client(
 const TWITCH_LOGIN_BASE_URI = 'https://id.twitch.tv/oauth2/authorize?';
 const TWITCH_LOGIN_QS = new URLSearchParams({
 	client_id: config.get('auth.twitch.client_id'),
-	scope: 'user:read:email chat:read',
+	scope: 'user:read:email',
 	response_type: 'code',
 	force_verify: true,
 });
@@ -119,7 +120,7 @@ if (config.get('server.is_public')) {
 			console.log('Stored session user as', req.session.user);
 
 			if (req.session.auth_success_redirect) {
-				res.redirect(req.session.auth_success_redirect);
+				res.redirect(getSafeRedirectPath(req.session.auth_success_redirect));
 			} else {
 				res.render('intro');
 			}
@@ -133,6 +134,7 @@ router.get('/twitch/callback', async (req, res) => {
 	if (!req.query.code) {
 		res
 			.status(400)
+			.type('text/plain')
 			.send(
 				`Unable to authenticate [${req.query.error}]: ${req.query.error_description}`
 			);
@@ -238,15 +240,16 @@ router.get('/twitch/callback', async (req, res) => {
 
 		req.session.save(() => {
 			console.log('Stored session user as', req.session.user);
-			res.redirect(req.session.auth_success_redirect || '/');
+			res.redirect(getSafeRedirectPath(req.session.auth_success_redirect));
 		});
 	} catch (err) {
 		console.error(`Error when processing Twitch callback`);
 		console.error(err);
 		res
 			.status(500)
+			.type('text/plain')
 			.send(
-				`An unexpected error occured with your Twich login: ${err.message}. Please try again later`
+				'An unexpected error occurred with your Twitch login. Please try again later.'
 			);
 	}
 });
@@ -327,7 +330,7 @@ router.get('/google/callback', async (req, res) => {
 
 			req.session.save(() => {
 				console.log('Stored session user as', req.session.user);
-				res.redirect(req.session.auth_success_redirect || '/');
+				res.redirect(getSafeRedirectPath(req.session.auth_success_redirect));
 			});
 		} catch (error) {
 			console.error('Error during authentication:', error);
@@ -344,6 +347,7 @@ router.get('/discord/callback', async (req, res) => {
 	if (!req.query.code) {
 		res
 			.status(400)
+			.type('text/plain')
 			.send(
 				`Unable to authenticate [${req.query.error}]: ${req.query.error_description}`
 			);
@@ -430,15 +434,16 @@ router.get('/discord/callback', async (req, res) => {
 
 		req.session.save(() => {
 			console.log('Stored session user as', req.session.user);
-			res.redirect(req.session.auth_success_redirect || '/');
+			res.redirect(getSafeRedirectPath(req.session.auth_success_redirect));
 		});
 	} catch (err) {
 		console.error(`Error when processing Discord callback`);
 		console.error(err);
 		res
 			.status(500)
+			.type('text/plain')
 			.send(
-				`An unexpected error occured with your Discord login: ${err.message}. Please try again later.`
+				'An unexpected error occurred with your Discord login. Please try again later.'
 			);
 	}
 });
@@ -490,6 +495,10 @@ router.get(
 				req.session.user.id,
 				identity.id
 			);
+
+			if (removed?.provider === 'twitch') {
+				await UserDAO.getUserById(req.session.user.id, true);
+			}
 
 			const new_token = { ...req.session.token };
 

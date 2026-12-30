@@ -540,6 +540,7 @@ export default function init(server, wss) {
 					target_user,
 					remote_calibration:
 						request.nc_url.searchParams.get('_remote_calibration') === '1',
+					tts: request.nc_url.searchParams.get('tts') === '1',
 				});
 			} else {
 				user.setProducerConnection(connection, {
@@ -547,6 +548,7 @@ export default function init(server, wss) {
 					competition: request.nc_url.searchParams.get('competition') === '1',
 					remote_calibration:
 						request.nc_url.searchParams.get('_remote_calibration') === '1',
+					tts: request.nc_url.searchParams.get('tts') === '1',
 				});
 			}
 		} else if (pathname.startsWith('/ws/room/admin')) {
@@ -559,6 +561,7 @@ export default function init(server, wss) {
 				competition: request.nc_url.searchParams.get('competition') === '1',
 				remote_calibration:
 					request.nc_url.searchParams.get('_remote_calibration') === '1',
+				tts: request.nc_url.searchParams.get('tts') === '1',
 			});
 		} else if ((m = pathname.match(/^\/ws\/room\/u\/([a-z0-9_-]+)\//))) {
 			const target_user = await UserDAO.getUserByLogin(m[1]);
@@ -606,6 +609,7 @@ export default function init(server, wss) {
 						target_user,
 						remote_calibration:
 							request.nc_url.searchParams.get('_remote_calibration') === '1',
+						tts: request.nc_url.searchParams.get('tts') === '1',
 					});
 					break;
 				}

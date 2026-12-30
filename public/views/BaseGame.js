@@ -5,6 +5,11 @@ import { GAME_MODE_STATE, PLAY_STATE } from '../js/MemoryFrame.js';
 import Board from './Board.js';
 import { peek } from './utils.js';
 import {
+	createEmptyAccuracy,
+	evaluateMoveRating,
+	getAccuracyFromMeanLoss,
+} from './accuracy.js';
+import {
 	PIECES,
 	DROUGHT_PANIC_THRESHOLD,
 	SCORE_BASES,
@@ -14,6 +19,7 @@ import {
 	EFF_LINE_VALUES,
 	CLEAR_ANIMATION_NUM_FRAMES,
 	getRunway,
+	getEfficiencyRatio,
 } from './constants.js';
 
 const ALL_POSSIBLE_NEGATIVE_DIFFS = [
@@ -29,6 +35,45 @@ const CLEAR_DIFFS = [
 
 const CLEAR_TYPES = [1, 2, 3, 4];
 const POINT_TYPES = [...CLEAR_TYPES, 'drops'];
+
+function createEmptyIConversion() {
+	return {
+		tetrises: 0,
+		triples: 0,
+		doubles: 0,
+		singles: 0,
+		burns: 0,
+		stacked: 0,
+		i_pieces: 0,
+		rate: null,
+		drought_i_pieces: 0,
+		drought_tetrises: 0,
+		drought_rate: null,
+	};
+}
+
+function isValidPreSpawnField(prevField, spawnField) {
+	if (
+		!prevField ||
+		!spawnField ||
+		prevField.length !== 200 ||
+		spawnField.length !== 200
+	) {
+		return false;
+	}
+
+	let added = 0;
+	let removed = 0;
+
+	for (let i = 0; i < 200; i++) {
+		const had = Boolean(prevField[i]);
+		const has = Boolean(spawnField[i]);
+		if (!had && has) added++;
+		else if (had && !has) removed++;
+	}
+
+	return removed === 0 && added >= 1 && added <= 4;
+}
 
 function get(obj, path) {
 	try {
@@ -107,6 +152,7 @@ export default class BaseGame {
 	onNewGame() {}
 	onCurtainDown() {}
 	onTetris(_full_rows) {}
+	onMoveRating() {}
 
 	end() {
 		if (!this.over) {
@@ -289,6 +335,7 @@ export default class BaseGame {
 			},
 
 			num_blocks: this._getNumBlocks(frame),
+			accuracy: createEmptyAccuracy(),
 		};
 
 		PIECES.forEach(name => {
@@ -327,6 +374,9 @@ export default class BaseGame {
 		}
 
 		this.pending_score = false;
+		this.pending_score_piece = null;
+		this.pending_pure_field = null;
+		this.pending_pre_spawn_candidate = null;
 		this.clear_animation_remaining_frames = 0;
 		this.full_rows = [];
 		this.last_negative_diff = null;
@@ -489,27 +539,39 @@ export default class BaseGame {
 	_checkScore(data) {
 		if (this.pending_score) {
 			this.pending_score = false;
-			return this._doScore(data);
+			const clearPiece = this.pending_score_piece;
+			this.pending_score_piece = null;
+			return this._doScore(data, clearPiece);
 		}
 
+		let score_changed;
+
 		if (data.score === 999999) {
-			this.pending_score = data.lines != this.data.lines;
+			score_changed = data.lines != this.data.lines;
 		} else if (data.score >= 1600000) {
 			// if data.score reads over 1.6M, score OCR is 7-digits. We can do a simple score comparison to detect changes
-			this.pending_score = data.score != this.data.score.current;
+			score_changed = data.score != this.data.score.current;
 		} else {
 			// Assume 1.6M rollovers must be accounted for
 			const high_score = this.data.score.current / 1600000;
 
 			if (high_score >= 1) {
-				this.pending_score = data.score != this.data.score.current % 1600000;
+				score_changed = data.score != this.data.score.current % 1600000;
 			} else {
-				this.pending_score = data.score != this.data.score.current;
+				score_changed = data.score != this.data.score.current;
 			}
+		}
+
+		if (score_changed) {
+			if (data.memory) {
+				return this._doScore(data);
+			}
+			this.pending_score = true;
+			this.pending_score_piece = peek(this.pieces) || null;
 		}
 	}
 
-	_doScore(data) {
+	_doScore(data, clearPiece = peek(this.pieces)) {
 		const events = {
 			transition: false,
 			transition_warning: false,
@@ -627,7 +689,7 @@ export default class BaseGame {
 					getRunway(this.data.start_level, RUNWAY.TRANSITION, data.lines);
 			}
 
-			this._recordLineClearEvent(cleared);
+			this._recordLineClearEvent(cleared, clearPiece);
 		}
 
 		// update point percentages for all point types
@@ -639,7 +701,7 @@ export default class BaseGame {
 		// update score
 		this.data.score.current = real_score;
 
-		const efficiency_ratio = this.data.running_stats.efficiency / 300;
+		const projection_ratio = this.data.running_stats.efficiency / 300;
 
 		// make copies of all the runways and projections
 		this.data.score.runways = { ...this.data.score.runways };
@@ -649,17 +711,15 @@ export default class BaseGame {
 			if (this.data.level >= threshold_level) continue;
 
 			// current level is below the threshold
-			const runway =
-				real_score +
-				getRunway(
-					this.data.start_level,
-					RUNWAY[`LV${threshold_level}`],
-					data.lines
-				);
-			this.data.score.runways[`LV${threshold_level}`] = runway;
-			this.data.score.projections[`LV${threshold_level}`] = Math.round(
-				runway * efficiency_ratio
+			const remaining_runway = getRunway(
+				this.data.start_level,
+				RUNWAY[`LV${threshold_level}`],
+				data.lines
 			);
+			this.data.score.runways[`LV${threshold_level}`] =
+				real_score + remaining_runway;
+			this.data.score.projections[`LV${threshold_level}`] =
+				real_score + Math.round(remaining_runway * projection_ratio);
 		}
 
 		// compatibility with old layouts
@@ -689,7 +749,7 @@ export default class BaseGame {
 		this.array_views.points = new ArrayView(this.points);
 	}
 
-	_recordLineClearEvent(cleared) {
+	_recordLineClearEvent(cleared, clearPiece = peek(this.pieces)) {
 		const evt = {
 			...this.data.running_stats,
 			cleared,
@@ -701,11 +761,10 @@ export default class BaseGame {
 		this.clears.push(evt);
 		this.array_views.clears = new ArrayView(this.clears);
 
-		// record the fact that the last piece caused a clear event
+		// record the fact that the clearing piece caused a clear event
 		// warning: this assume order; score/clear events MUST ALWAYS BE processed before checking pieces
-		const lastPiece = peek(this.pieces);
-		if (lastPiece) {
-			lastPiece.clear = evt;
+		if (clearPiece) {
+			clearPiece.clear = evt;
 		}
 	}
 
@@ -721,12 +780,31 @@ export default class BaseGame {
 			if (!(this.is_classic_rom && this.options.usePieceStats) && !data.preview)
 				return;
 
+			let pure_field = this.pending_pure_field;
+			if (
+				!pure_field &&
+				this.pending_pre_spawn_candidate &&
+				isValidPreSpawnField(this.pending_pre_spawn_candidate, data.field)
+			) {
+				pure_field = this.pending_pre_spawn_candidate;
+			}
+			this.pending_pure_field = null;
+			this.pending_pre_spawn_candidate = null;
 			this.pending_piece = false;
-			return this._doPiece(data);
+			return this._doPiece(data, pure_field);
 		}
 
 		if (this.is_classic_rom && this.options.usePieceStats) {
 			if (this._getNumPieces(data) != this.pieces.length) {
+				const prev_field = peek(this.frames)?.raw?.field;
+				if (isValidPreSpawnField(prev_field, data.field)) {
+					this.pending_pure_field = prev_field;
+					this.pending_pre_spawn_candidate = null;
+				} else {
+					this.pending_pure_field = null;
+					// Handle 1-frame skew where piece stats increment before the spawned piece renders
+					this.pending_pre_spawn_candidate = data.field;
+				}
 				this.data.field = data.field;
 				this.pending_piece = true;
 			}
@@ -736,6 +814,15 @@ export default class BaseGame {
 
 		// Code below detect pieces by detecting block changes in the field
 		// Works for Das Trainer where there is no piece stats
+
+		// V5 drops directly to the collapsed stack, using fewer distinct frames than OCR
+		if (
+			data.memory?.playState === PLAY_STATE.ACTIVE &&
+			this.clear_animation_remaining_frames > 0
+		) {
+			this.clear_animation_remaining_frames = 0;
+			this.animation_data = null;
+		}
 
 		if (this._isSameField(data)) return;
 		if (this.clear_animation_remaining_frames-- > 0) {
@@ -771,11 +858,15 @@ export default class BaseGame {
 		}
 
 		if (block_diff === 4) {
+			const prev_field = peek(this.frames)?.raw?.field;
+			const pure_field = isValidPreSpawnField(prev_field, data.field)
+				? prev_field
+				: null;
 			this.data.field = data.field;
 			this.data.num_blocks = cur_num_blocks;
 			this.full_rows.length = 0;
 			this.last_negative_diff = null;
-			return this._doPiece(data);
+			return this._doPiece(data, pure_field);
 		}
 
 		if (block_diff > 0 || !ALL_POSSIBLE_NEGATIVE_DIFFS.includes(block_diff)) {
@@ -837,7 +928,7 @@ export default class BaseGame {
 		this.full_rows.length = 0;
 	}
 
-	_doPiece(data) {
+	_doPiece(data, pureField = null) {
 		const events = {
 			drought_start: false,
 			drought_end: false,
@@ -923,7 +1014,7 @@ export default class BaseGame {
 
 		// record piece event before calculating deviation, so the array fully represents the sequence
 		// we will update piece event with the deviation reactively
-		this._recordPieceEvent(cur_piece, data);
+		this._recordPieceEvent(cur_piece, data, pureField);
 
 		const len = this.pieces.length;
 
@@ -979,9 +1070,10 @@ export default class BaseGame {
 		return events;
 	}
 
-	_recordPieceEvent(piece, data) {
-		const board = data.memory?.field
-			? new Board(data.memory.field, { isPureStack: true })
+	_recordPieceEvent(piece, data, pureField = null) {
+		const pureStackField = data.memory?.field || pureField;
+		const board = pureStackField
+			? new Board(pureStackField, { isPureStack: true })
 			: new Board(data.field);
 		const evt = {
 			piece,
@@ -1011,6 +1103,84 @@ export default class BaseGame {
 		});
 	}
 
+	recordMoveRating(pieceIndex, ratings) {
+		if (
+			!this.data ||
+			!Number.isInteger(pieceIndex) ||
+			pieceIndex < 0 ||
+			pieceIndex >= this.pieces.length
+		) {
+			return null;
+		}
+
+		const rating = evaluateMoveRating(ratings);
+		if (!rating) return null;
+
+		const piece_evt = this.pieces[pieceIndex];
+		const acc = this.data.accuracy;
+
+		if (piece_evt.rating) {
+			acc.total_loss -= piece_evt.rating.penalizedLoss;
+			acc.grades[piece_evt.rating.grade]--;
+			acc.count--;
+		}
+
+		piece_evt.rating = rating;
+		acc.count++;
+		acc.total_loss += rating.penalizedLoss;
+		acc.grades[rating.grade]++;
+		acc.mean_loss = acc.total_loss / acc.count;
+		acc.overall = getAccuracyFromMeanLoss(acc.mean_loss);
+
+		const accuracy = { ...acc, grades: { ...acc.grades } };
+		const event = { pieceIndex, piece: piece_evt, rating, accuracy };
+
+		this.onMoveRating(event);
+
+		return event;
+	}
+
+	getAccuracy(frame = null, { window = null } = {}) {
+		if (!this.data) return createEmptyAccuracy();
+
+		const windowSize = Number.isInteger(window) && window > 0 ? window : null;
+
+		if (
+			!windowSize &&
+			(!frame ||
+				(frame.pieces.length === this.pieces.length &&
+					!this.pieces[this.pieces.length - 1]?.rating))
+		) {
+			return {
+				...this.data.accuracy,
+				grades: { ...this.data.accuracy.grades },
+			};
+		}
+
+		const pieces = frame ? frame.pieces : this.pieces;
+		// Exclude the currently falling piece when inspecting a frame to prevent spoilers while seeking
+		const endIdx = frame ? Math.max(0, pieces.length - 1) : pieces.length;
+		const acc = createEmptyAccuracy();
+
+		for (let idx = endIdx - 1; idx >= 0; idx--) {
+			const rating = pieces[idx]?.rating;
+			if (!rating) continue;
+
+			acc.count++;
+			acc.total_loss += rating.penalizedLoss;
+			acc.grades[rating.grade]++;
+
+			if (windowSize && acc.count >= windowSize) break;
+		}
+
+		if (acc.count > 0) {
+			acc.mean_loss = acc.total_loss / acc.count;
+			acc.overall = getAccuracyFromMeanLoss(acc.mean_loss);
+		}
+
+		return acc;
+	}
+
 	getFrame(idx) {
 		return this.frames[idx];
 	}
@@ -1025,5 +1195,82 @@ export default class BaseGame {
 			'raw.ctime',
 			this.start_ctime + ms
 		);
+	}
+
+	getEfficiencyPercent(frame = null) {
+		const eff = frame
+			? peek(frame.clears)?.efficiency
+			: this.data.running_stats.efficiency;
+
+		return getEfficiencyRatio(eff);
+	}
+
+	getIConversion(frame = null) {
+		if (!this.data) {
+			return createEmptyIConversion();
+		}
+
+		const targetFrame = frame || this.getLastFrame();
+		const isGameOver = this.over && (!frame || frame === peek(this.frames));
+
+		return BaseGame.getIConversion(targetFrame, { isGameOver });
+	}
+
+	static getIConversion(frame, { isGameOver = false } = {}) {
+		if (!frame) {
+			return createEmptyIConversion();
+		}
+
+		const lastPiece = peek(frame.pieces || []);
+		const iData = lastPiece?.pieces?.I;
+		const totalI = iData?.count ?? 0;
+		const fallingI =
+			!isGameOver && lastPiece?.piece === 'I' && !lastPiece.clear;
+		const placedI = Math.max(0, totalI - (fallingI ? 1 : 0));
+
+		const lastClear = peek(frame.clears || []);
+		const tetrises = lastClear?.clears?.[4]?.count ?? 0;
+
+		let singles = 0;
+		let doubles = 0;
+		let triples = 0;
+		let drought_i_pieces = 0;
+		let drought_tetrises = 0;
+		let prevIIdx = -1;
+
+		const resolvedI = iData?.indexes ? iData.indexes.slice(0, placedI) : [];
+		for (let i = 0; i < resolvedI.length; i++) {
+			const evt = resolvedI[i];
+			const cleared = evt.clear?.cleared || 0;
+			if (cleared === 1) singles++;
+			else if (cleared === 2) doubles++;
+			else if (cleared === 3) triples++;
+
+			if (evt.index - prevIIdx - 1 >= DROUGHT_PANIC_THRESHOLD) {
+				drought_i_pieces++;
+				if (cleared === 4) drought_tetrises++;
+			}
+			prevIIdx = evt.index;
+		}
+
+		const burns = singles + doubles + triples;
+		const stacked = Math.max(0, placedI - tetrises - burns);
+		const rate = placedI > 0 ? Math.min(1, tetrises / placedI) : null;
+		const drought_rate =
+			drought_i_pieces > 0 ? drought_tetrises / drought_i_pieces : null;
+
+		return {
+			tetrises,
+			triples,
+			doubles,
+			singles,
+			burns,
+			stacked,
+			i_pieces: placedI,
+			rate,
+			drought_i_pieces,
+			drought_tetrises,
+			drought_rate,
+		};
 	}
 }

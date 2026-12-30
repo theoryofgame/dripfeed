@@ -1,5 +1,7 @@
 import express from 'express';
 import middlewares from './middlewares.js';
+import { getSafeRedirectPath } from './redirect.js';
+import { createPeerjsOptionsHandler } from './peerjs.js';
 import cors from 'cors';
 import { createWasmStaticMiddleware } from './wasm_static.js';
 
@@ -52,6 +54,7 @@ app.use((req, res, next) => {
 });
 
 app.use(createWasmStaticMiddleware());
+app.get('/js/peerjsOptions.js', createPeerjsOptionsHandler());
 app.use(express.static('public'));
 app.use(middlewares.sessionMiddleware);
 
@@ -64,9 +67,13 @@ app.use((req, res, next) => {
 		// We prep for when user might login
 
 		if (req.originalUrl) {
-			if (!/^\/(api|auth|favicon|android|apple|site)/.test(req.originalUrl)) {
-				console.log('Storing auth_success_redirect', req.originalUrl);
-				req.session.auth_success_redirect = req.originalUrl;
+			const safeRedirect = getSafeRedirectPath(req.originalUrl, null);
+			if (
+				safeRedirect &&
+				!/^\/(api|auth|favicon|android|apple|site)/.test(safeRedirect)
+			) {
+				console.log('Storing auth_success_redirect', safeRedirect);
+				req.session.auth_success_redirect = safeRedirect;
 			}
 		}
 	}

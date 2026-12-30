@@ -3,6 +3,15 @@ import QueryString from '/js/QueryString.js';
 import BinaryFrame from '/js/BinaryFrame.js';
 import { MemoryFrameProjector } from '/js/MemoryFrame.js';
 import { peek } from '/views/utils.js';
+import StackRabbit, {
+	DEFAULT_EXPECTIMAX_DEPTH,
+	inferReplayInputSpeed,
+	isValidInputSpeed,
+	isValidAggressionLevel,
+	parseExpectimaxDepth,
+	parseTimeBudgetMs,
+	buildMoveParams,
+} from '/views/StackRabbit.js';
 
 function noop() {}
 
@@ -12,23 +21,22 @@ const URL_REPLAY_RE = /^\/replay\/([a-z0-9_-]+)\/((\d+)(-(\d+)){0,4})/;
 
 const urlRegexMatch = document.location.pathname.match(URL_REPLAY_RE);
 
-const STACKRABBIT_INPUT_TIMELINES = {
-	2: 'X.............................',
-	6: 'X.........',
-	7: 'X.......',
-	8: 'X......',
-	10: 'X.....',
-	11: 'X.....X....X....',
-	12: 'X....',
-	13: 'X....X...',
-	13_5: 'X....X...X...',
-	14: 'X....X...X...X...',
-	15: 'X...',
-	18: 'X..X..X...',
-	20: 'X..',
-	24: 'X.X..',
-	30: 'X.',
-};
+const REPLAY_SPEED_OPTIONS = [
+	'das',
+	'10',
+	'12',
+	'13',
+	'14',
+	'15',
+	'18',
+	'20',
+	'24',
+	'30',
+];
+
+function formatSpeedLabel(speed) {
+	return speed === 'das' ? 'DAS' : `${speed.replace('_', '.')} Hz`;
+}
 
 // Replay constants (i.e. one-off query-string tunables)
 const autoplay = QueryString.get('autoplay') != '0',
@@ -37,15 +45,23 @@ const autoplay = QueryString.get('autoplay') != '0',
 		return /^[1-9]\d+$/.test(value) ? parseInt(value, 10) : 0;
 	})(),
 	useStackRabbit = QueryString.get('srabbit') !== '0',
-	srabbit_input_speed = (() => {
+	srabbit_rate_param = QueryString.get('srabbit_rate'),
+	srabbit_input_speed_param = (() => {
 		const value = QueryString.get('srabbit_input_speed');
-		return /^\d+(_5)?$/.test(value) && value in STACKRABBIT_INPUT_TIMELINES
-			? value
-			: '12';
+		return isValidInputSpeed(value) ? value : null;
 	})(),
-	srabbit_playout_length = (() => {
-		const value = QueryString.get('srabbit_playout_length');
-		return /^[123]$/.test(value) ? parseInt(value, 10) : 2;
+	srabbit_depth = (() => {
+		const value =
+			QueryString.get('srabbit_depth') ??
+			QueryString.get('srabbit_playout_length');
+		return parseExpectimaxDepth(value, DEFAULT_EXPECTIMAX_DEPTH);
+	})(),
+	srabbit_time_budget = parseTimeBudgetMs(
+		QueryString.get('srabbit_time_budget')
+	),
+	srabbit_aggression = (() => {
+		const value = QueryString.get('srabbit_aggression');
+		return isValidAggressionLevel(value) ? value : 'safe';
 	})(),
 	use_piece_stats = QueryString.get('use_piece_stats') === '1';
 
@@ -63,7 +79,8 @@ let playing = false,
 	start_time,
 	showFrame,
 	play_timeout,
-	stackRabbitWorker = null;
+	srabbit_rate = false,
+	stackRabbit = null;
 
 export async function getReplayGame(gameid) {
 	const game_url = `/api/games/${gameid}`;
@@ -123,33 +140,17 @@ export async function getReplayGame(gameid) {
 }
 
 async function loadStackRabbitWorker() {
-	stackRabbitWorker = new Worker('/views/stackrabbit/wasmRabbit-worker.js');
-
-	stackRabbitWorker.rpc = (...command) => {
-		return new Promise((resolve, reject) => {
-			const channel = new MessageChannel();
-			channel.port1.onmessage = ({ data }) => {
-				if (data.error) {
-					reject(data.error);
-				} else {
-					resolve(data.result);
-				}
-			};
-			stackRabbitWorker.postMessage(command, [channel.port2]);
-		});
-	};
-
-	// first message from worker is the init confirmation message
-	await new Promise(resolve => {
-		stackRabbitWorker.onmessage = msg => {
-			stackRabbitWorker.onmessage = null;
-			resolve(msg);
-		};
-	});
+	stackRabbit = new StackRabbit();
+	await stackRabbit.ready;
 }
 
-async function startReplay(_showFrame) {
+async function startReplay(_showFrame, { defaultSrabbitRate = false } = {}) {
 	showFrame = _showFrame;
+	srabbit_rate =
+		useStackRabbit &&
+		(srabbit_rate_param === null
+			? Boolean(defaultSrabbitRate)
+			: srabbit_rate_param === '1');
 
 	const gameids = urlRegexMatch[2].split('-');
 	const tasks = gameids.map(getReplayGame);
@@ -165,6 +166,12 @@ async function startReplay(_showFrame) {
 	}
 
 	games = games_res.map(res => res.game);
+	games.forEach(game => {
+		game._srabbit_input_speed = inferReplayInputSpeed(
+			game,
+			srabbit_input_speed_param
+		);
+	});
 
 	if (useStackRabbit) {
 		// Don't call computeStackRabbitRecommendations() before games is initialized above
@@ -210,6 +217,22 @@ async function startReplay(_showFrame) {
 	refs.faster.onclick = faster;
 	refs.getlink.onclick = getLink;
 
+	if (refs.srabbit_speed) {
+		refs.srabbit_speed.onchange = () => {
+			const url = new URL(document.location.href);
+			if (refs.srabbit_speed.value) {
+				url.searchParams.set('srabbit_input_speed', refs.srabbit_speed.value);
+			} else {
+				url.searchParams.delete('srabbit_input_speed');
+			}
+			const elapsed = getElapsedFromReference(reference_frame);
+			if (elapsed >= 10) {
+				url.searchParams.set('ts', elapsed);
+			}
+			document.location.href = url.toString();
+		};
+	}
+
 	registerKeybinds();
 
 	if (autoplay) play();
@@ -219,6 +242,7 @@ function registerKeybinds() {
 	document.addEventListener('keydown', event => {
 		// leave browser and OS shortcuts alone
 		if (event.ctrlKey || event.metaKey) return;
+		if (event.target?.tagName === 'SELECT') return;
 
 		const keyName = event.key;
 
@@ -305,6 +329,42 @@ function addReplayControl() {
 
 		replay_buttons.appendChild(button);
 	});
+
+	if (useStackRabbit) {
+		const select = document.createElement('select');
+		select.className = 'srabbit_speed';
+		select.title = 'StackRabbit input speed';
+
+		const inferredSpeeds = new Set(
+			games.map(game => inferReplayInputSpeed(game))
+		);
+		const autoLabel =
+			inferredSpeeds.size === 1
+				? `SR: Auto (${formatSpeedLabel([...inferredSpeeds][0])})`
+				: 'SR: Auto';
+
+		const autoOption = document.createElement('option');
+		autoOption.value = '';
+		autoOption.textContent = autoLabel;
+		select.appendChild(autoOption);
+
+		const options =
+			srabbit_input_speed_param &&
+			!REPLAY_SPEED_OPTIONS.includes(srabbit_input_speed_param)
+				? [...REPLAY_SPEED_OPTIONS, srabbit_input_speed_param]
+				: REPLAY_SPEED_OPTIONS;
+
+		options.forEach(speed => {
+			const option = document.createElement('option');
+			option.value = speed;
+			option.textContent = formatSpeedLabel(speed);
+			select.appendChild(option);
+		});
+
+		select.value = srabbit_input_speed_param ?? '';
+		dom_refs.srabbit_speed = select;
+		replay_buttons.appendChild(select);
+	}
 
 	const playhead = document.createElement('input');
 	playhead.type = 'range';
@@ -426,7 +486,11 @@ function computeStackRabbitRecommendations() {
 		const piece_evts = peek(game.frames).pieces;
 
 		if (pieceEvtIdx < piece_evts.length) {
-			await askStackRabbit(piece_evts[pieceEvtIdx]);
+			await askStackRabbit(
+				piece_evts[pieceEvtIdx],
+				game,
+				pieceEvtIdx > 0 ? piece_evts[pieceEvtIdx - 1] : null
+			);
 		}
 
 		getNextRecommendation();
@@ -435,28 +499,67 @@ function computeStackRabbitRecommendations() {
 	getNextRecommendation();
 }
 
-async function askStackRabbit(piece_evt) {
+async function askStackRabbit(piece_evt, game, prior_piece_evt = null) {
 	const frame = piece_evt.frame;
 
-	// TODO: get StackRabbit data from shared lib + query string args
-	const params = {
-		level: frame.raw.level <= 18 ? 18 : frame.raw.level,
+	const inputSpeed = game._srabbit_input_speed || '12';
+	const params = buildMoveParams({
+		level: frame.raw.level,
 		lines: frame.raw.lines,
-		inputFrameTimeline: STACKRABBIT_INPUT_TIMELINES[srabbit_input_speed],
 		currentPiece: piece_evt.piece,
 		nextPiece: frame.raw.preview,
-		board: piece_evt.field.map(cell => (cell ? 1 : 0)).join(''),
-		playoutLength: srabbit_playout_length,
-	};
+		field: piece_evt.field,
+		inputSpeed,
+		expectimaxDepth: srabbit_depth,
+		timeBudgetMs: srabbit_time_budget,
+		aggressionLevel: srabbit_aggression,
+		dasCharge: piece_evt.das?.cur,
+	});
 
 	const then = Date.now();
 	try {
-		piece_evt.recommendation = await stackRabbitWorker.rpc('getMove', params);
+		piece_evt.recommendation = await stackRabbit.getMove(params);
 		console.log(
 			`Computed StackRabbit recommendation in ${Date.now() - then}ms.`
 		);
 	} catch (err) {
 		console.warn(`Unable to fetch StackRabbit recomendation: ${err.message}`);
+	}
+
+	if (
+		srabbit_rate &&
+		prior_piece_evt &&
+		!prior_piece_evt.rating &&
+		!prior_piece_evt.rating_skipped &&
+		prior_piece_evt.frame
+	) {
+		const prior_frame = prior_piece_evt.frame;
+		const nextPiece = prior_frame.raw.preview === null ? null : piece_evt.piece;
+		const moveParams = buildMoveParams({
+			level: prior_frame.raw.level,
+			lines: prior_frame.raw.lines,
+			currentPiece: prior_piece_evt.piece,
+			nextPiece,
+			field: prior_piece_evt.field,
+			secondField: piece_evt.field,
+			inputSpeed,
+			expectimaxDepth: srabbit_depth,
+			timeBudgetMs: srabbit_time_budget,
+			aggressionLevel: srabbit_aggression,
+			dasCharge: prior_piece_evt.das?.cur,
+		});
+
+		try {
+			const ratings = await stackRabbit.rateMove(moveParams);
+			prior_piece_evt.rating_params = moveParams;
+			const event = game.recordMoveRating(prior_piece_evt.index, ratings);
+			if (!event) {
+				delete prior_piece_evt.rating_params;
+				prior_piece_evt.rating_skipped = true;
+			}
+		} catch (err) {
+			console.warn(`Unable to rate StackRabbit move: ${err.message}`);
+		}
 	}
 }
 

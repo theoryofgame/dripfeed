@@ -9,6 +9,7 @@ import renderBlock from '/views/renderBlock.js';
 import BaseGame from '/views/BaseGame.js';
 import manageReplay from '/views/replay.js';
 import addStackRabbitRecommendation from '/views/addStackRabbitRecommendation.js';
+import { assignUserVoice, speak } from '/views/tts.js';
 
 import {
 	PIECES,
@@ -18,6 +19,7 @@ import {
 	PIECE_COLORS,
 	DROUGHT_PANIC_THRESHOLD,
 	DAS_THRESHOLDS,
+	getEfficiencyRatio,
 } from '/views/constants.js';
 
 const dom = new DomRefs(document);
@@ -59,8 +61,13 @@ const frame_buffer = new FrameBuffer(buffer_time, onFrame);
 
 const use_piece_stats = QueryString.get('use_piece_stats') === '1';
 
+const MAX_CHAT_MESSAGES = 200;
+
 const API = {
 	message: onMessage,
+	removeMessage,
+	removeUserMessages,
+	clearChat,
 	player_data: renderPastGamesAndPBs,
 	frame: (idx, data) => frame_buffer.setFrame(data),
 	scoreRecorded: getStats,
@@ -142,9 +149,22 @@ function getUserColor(username) {
 	return user_colors[username];
 }
 
+let chatFontScrollPending = false;
+
+function scrollChatToBottom() {
+	if (!dom.chat.element) return;
+	dom.chat.element.scrollTop =
+		dom.chat.element.scrollHeight - dom.chat.element.clientHeight;
+}
+
 function onMessage(entry) {
+	if (!dom.chat.element) return;
+
 	const p = document.createElement('p');
 	p.classList.add('message');
+	if (entry.id) p.dataset.messageId = entry.id;
+	if (entry.username) p.dataset.username = entry.username.toLowerCase();
+	if (entry.action) p.classList.add('action');
 
 	const name = document.createElement('span');
 	name.classList.add('name');
@@ -163,8 +183,49 @@ function onMessage(entry) {
 
 	dom.chat.element.appendChild(p);
 
-	dom.chat.element.scrollTop =
-		dom.chat.element.scrollHeight - dom.chat.element.clientHeight;
+	while (dom.chat.element.children.length > MAX_CHAT_MESSAGES) {
+		dom.chat.element.firstElementChild.remove();
+	}
+
+	scrollChatToBottom();
+
+	if (
+		!chatFontScrollPending &&
+		document.fonts &&
+		document.fonts.status !== 'loaded'
+	) {
+		chatFontScrollPending = true;
+		document.fonts.ready.then(() => {
+			chatFontScrollPending = false;
+			scrollChatToBottom();
+		});
+	}
+}
+
+function removeMessage(messageId) {
+	if (!dom.chat.element || !messageId) return;
+
+	for (const el of Array.from(dom.chat.element.children)) {
+		if (el.dataset.messageId === messageId) {
+			el.remove();
+		}
+	}
+}
+
+function removeUserMessages(username) {
+	if (!dom.chat.element || !username) return;
+
+	const target = username.toLowerCase();
+	for (const el of Array.from(dom.chat.element.children)) {
+		if (el.dataset.username === target) {
+			el.remove();
+		}
+	}
+}
+
+function clearChat() {
+	if (!dom.chat.element) return;
+	dom.chat.element.textContent = '';
 }
 
 let game = null;
@@ -360,9 +421,9 @@ function renderLines(frame) {
 
 	// Do the small boxes first
 	dom.tetris_rate.value.textContent = getPercent(clear_evt.tetris_rate);
-	dom.efficiency.value.textContent = (Math.round(clear_evt.efficiency) || 0)
-		.toString()
-		.padStart(3, '0');
+	dom.efficiency.value.textContent = getPercent(
+		getEfficiencyRatio(clear_evt.efficiency)
+	);
 	dom.burn.count.textContent = clear_evt.burn.toString().padStart(2, '0');
 
 	const line_count = frame.raw.lines.toString().padStart(3, '0');
@@ -396,7 +457,7 @@ function renderLines(frame) {
 
 	trt_ctx.clear();
 
-	for (let idx = to_draw.length; idx--; ) {
+	for (let idx = to_draw.length; idx--;) {
 		const { cleared, tetris_rate } = to_draw[idx];
 
 		trt_ctx.fillStyle = LINES[cleared] ? LINES[cleared].color : '#555';
@@ -567,7 +628,7 @@ function renderPiece(frame) {
 		max_ctx = dom.droughts.max.ctx;
 	cur_ctx.clear();
 	cur_ctx.fillStyle = color;
-	for (let idx = Math.min(cur_drought, max_pixels); idx-- > 0; ) {
+	for (let idx = Math.min(cur_drought, max_pixels); idx-- > 0;) {
 		cur_ctx.fillRect(
 			idx * (pixel_size + 1),
 			0,
@@ -578,7 +639,7 @@ function renderPiece(frame) {
 
 	max_ctx.clear();
 	max_ctx.fillStyle = color;
-	for (let idx = Math.min(max_drought, max_pixels); idx-- > 0; ) {
+	for (let idx = Math.min(max_drought, max_pixels); idx-- > 0;) {
 		max_ctx.fillRect(
 			idx * (pixel_size + 1),
 			0,
@@ -589,7 +650,7 @@ function renderPiece(frame) {
 
 	last_ctx.clear();
 	last_ctx.fillStyle = color;
-	for (let idx = Math.min(last_drought, max_pixels); idx-- > 0; ) {
+	for (let idx = Math.min(last_drought, max_pixels); idx-- > 0;) {
 		last_ctx.fillRect(
 			idx * (pixel_size + 1),
 			0,
@@ -632,7 +693,7 @@ function renderInstantDas(das) {
 
 	ctx.fillStyle = 'orange';
 
-	for (let idx = das; idx--; ) {
+	for (let idx = das; idx--;) {
 		ctx.fillRect(idx * (pixel_size + 1), 0, pixel_size, height);
 	}
 }
@@ -662,7 +723,30 @@ function renderDasNBoardStats(frame) {
 			dom.board_stats.ctx.canvas.width / (pixel_size + 1)
 		),
 		to_draw = frame.pieces.slice(-1 * max_pixels),
-		board_state_v_separator = 20 * (BOARD_HEIGHT_BLOCK_HEIGHT + 1);
+		step_y = BOARD_HEIGHT_BLOCK_HEIGHT + 1,
+		board_state_v_separator = 20 * step_y;
+
+	// Draw full height columns first, then cut 19 row delimiters with clearRect
+	dom.board_stats.ctx.fillStyle = BOARD_COLORS.height;
+	for (let idx = 0; idx < to_draw.length; idx++) {
+		const top_idx = to_draw[idx].board.top_idx;
+		if (top_idx >= 20) continue;
+		dom.board_stats.ctx.fillRect(
+			idx * (pixel_size + 1),
+			top_idx * step_y,
+			pixel_size,
+			(20 - top_idx) * step_y - 1
+		);
+	}
+	for (let row = 1; row < 20; row++) {
+		dom.board_stats.ctx.clearRect(
+			0,
+			row * step_y - 1,
+			dom.board_stats.ctx.canvas.width,
+			1
+		);
+	}
+
 	dom.board_stats.ctx.fillStyle = BOARD_COLORS.floor;
 	dom.board_stats.ctx.fillRect(
 		0,
@@ -713,22 +797,13 @@ function renderDasNBoardStats(frame) {
 			);
 		}
 
-		dom.board_stats.ctx.fillStyle = BOARD_COLORS.height;
-
-		for (let yidx = 20; yidx-- > board_stats.top_idx; ) {
-			dom.board_stats.ctx.fillRect(
-				idx * (pixel_size + 1),
-				yidx * (BOARD_HEIGHT_BLOCK_HEIGHT + 1),
-				pixel_size,
-				BOARD_HEIGHT_BLOCK_HEIGHT
-			);
-		}
-
 		const state_bars_y_baseline =
 			board_state_v_separator + 1 + BOARD_HEIGHT_STAT_BARS_GAP;
 
-		if (board_stats.tetris_ready) {
-			dom.board_stats.ctx.fillStyle = BOARD_COLORS.tetris_ready;
+		if (board_stats.tetris_ready || board_stats.covered) {
+			dom.board_stats.ctx.fillStyle = board_stats.tetris_ready
+				? BOARD_COLORS.tetris_ready
+				: BOARD_COLORS.covered;
 			dom.board_stats.ctx.fillRect(
 				idx * (pixel_size + 1) - 1,
 				state_bars_y_baseline,
@@ -912,41 +987,22 @@ function renderNextPiece(level, next_piece) {
 	});
 }
 
-const VOICES_DELAY = 100;
-let acquire_voices_tries = 10;
-let voice = null;
-
-function getVoices() {
-	if (!window.speechSynthesis) return;
-
-	const all_voices = window.speechSynthesis.getVoices();
-
-	if (all_voices.length <= 0) {
-		if (acquire_voices_tries--) {
-			setTimeout(getVoices, VOICES_DELAY);
-		} else {
-			console.log('Unable to get voices');
-		}
-
-		return;
-	}
-
-	// Samantha commentates!
-	voice = all_voices.find(v => v.name.toLowerCase() === 'samantha');
-}
-
 function commentate(message) {
-	if (!voice) return;
+	if (QueryString.get('commentate') !== '1') return;
 
-	const utterance = new SpeechSynthesisUtterance(message);
-	utterance.voice = voice;
-	utterance.rate = 1.05;
-
-	window.speechSynthesis.speak(utterance);
+	speak(
+		{
+			username: '_commentator',
+			display_name: 'Commentator',
+			rate: 1.05,
+			message,
+		},
+		{ now: true }
+	);
 }
 
 if (QueryString.get('commentate') === '1') {
-	getVoices();
+	assignUserVoice('_commentator', { voiceNameRe: /^samantha/i });
 }
 
 export function setOnTetris(func) {

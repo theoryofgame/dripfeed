@@ -22,6 +22,22 @@ The multiviewer mode simplifies setup by allowing you to align and calibrate jus
 3. **Calibrate**: Start a game at level 0 on the console shown in the **TOP-LEFT** quadrant. Click somewhere black in that player's Tetris field to auto-calibrate. The system will extrapolate the coordinates for all other players in the grid automatically.
 4. **Connect**: The system internally creates individual players and connects them to the central match database simultaneously.
 
+### Example: 2x2 Calibration
+
+Calibrating the top-left quadrant (`Player 1`) highlights its orange OCR regions for score, lines, level, next piece, statistics, and the playfield:
+
+![Player 1 multiviewer calibration](../public/docs/multiviewer_p1.webp)
+
+The producer applies the same offsets to the remaining quadrants automatically:
+
+| Player 2 (top-right) | Player 4 (bottom-right) |
+| --- | --- |
+| ![Player 2 multiviewer calibration](../public/docs/multiviewer_p2.webp) | ![Player 4 multiviewer calibration](../public/docs/multiviewer_p4.webp) |
+
+Each player gets its own tab (`Player 1`–`Player 4`) in the producer UI so you can inspect and fine-tune OCR readouts per quadrant. Once calibrated, switch away from the calibration tab (e.g. back to `Settings`) to avoid the extra preview rendering overhead:
+
+![Producer calibration tab for Player 2](../public/docs/multiviewer_p2_capture_page.webp)
+
 ---
 
 ## Capturing Concurrent Multiviewers
@@ -52,3 +68,4 @@ If you want to use individual USB capture cards for each player but still take a
 ## Practical Advice for Live Events
 - **USB Bandwidth**: If using multiple USB capture cards (especially for the OBS Virtual Camera routing method), make sure they are distributed across different USB root hubs/controllers on your PC. Bottlenecking a single hub will cause frame drops or device freezing.
 - **Framerate Consistency**: Ensure the multiviewer hardware and capture card are outputting consistent framerates. Hardware multiviewers can sometimes stutter; setting the producer to expect 30fps instead of 60fps can stabilize the OCR if you experience dropped frames.
+- **Browser Profiles (Non-Multiviewer Setups)**: Calibration settings are stored in browser `localStorage`. If you run multiple independent single-capture producer windows on one PC instead of multiviewer mode, use a separate Chrome or Firefox browser profile per capture station (generally keep it to at most 3 independent stations per computer).
