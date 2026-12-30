@@ -5,12 +5,16 @@ import Replay from '../domains/Replay.js';
 import Connection from '../modules/Connection.js';
 import config from '../modules/config.js';
 import { frameLogMessage } from '../domains/DrMarioProducer.js';
+import { createDrMarioSocketServer } from '../modules/drMarioSocketServer.js';
 
 function passThrough(cb) {
 	cb();
 }
 
 export default function init(server, wss) {
+	// Only the handshake differs (see its module); its connections are still emitted on wss below.
+	const drMarioWss = createDrMarioSocketServer();
+
 	server.on('upgrade', async function (request, socket, head) {
 		console.log(`WS: ${request.url}`);
 
@@ -106,7 +110,7 @@ export default function init(server, wss) {
 			};
 
 			request.session.save(() => {
-				wss.handleUpgrade(request, socket, head, function (ws) {
+				drMarioWss.handleUpgrade(request, socket, head, function (ws) {
 					wss.emit('connection', ws, request);
 				});
 			});
@@ -148,7 +152,7 @@ export default function init(server, wss) {
 			};
 
 			request.session.save(() => {
-				wss.handleUpgrade(request, socket, head, function (ws) {
+				drMarioWss.handleUpgrade(request, socket, head, function (ws) {
 					wss.emit('connection', ws, request);
 				});
 			});
@@ -197,7 +201,7 @@ export default function init(server, wss) {
 			};
 
 			request.session.save(() => {
-				wss.handleUpgrade(request, socket, head, function (ws) {
+				drMarioWss.handleUpgrade(request, socket, head, function (ws) {
 					wss.emit('connection', ws, request);
 				});
 			});
@@ -242,7 +246,7 @@ export default function init(server, wss) {
 			};
 
 			request.session.save(() => {
-				wss.handleUpgrade(request, socket, head, function (ws) {
+				drMarioWss.handleUpgrade(request, socket, head, function (ws) {
 					wss.emit('connection', ws, request);
 				});
 			});
