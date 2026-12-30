@@ -1,0 +1,44 @@
+# Render Blueprint: the site and its database. Steps are in docs/deploy_render.md, field reference
+# at https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: dripfeed
+    runtime: node
+    region: ohio # can't be changed later; must match the database's
+    plan: 0.5c-512mb
+    # Rooms and races live in the server's memory, so there can only ever be one instance
+    numInstances: 1
+    branch: main
+    # A deploy restarts the server, which ends every live race: deploy by hand, between events
+    autoDeployTrigger: 'off'
+    # --ignore-scripts skips the Husky git hook setup, which needs dev dependencies
+    buildCommand: npm ci --omit=dev --ignore-scripts
+    preDeployCommand: node scripts/setup_db.js
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dripfeed-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: IS_PUBLIC_SERVER
+        value: 'true'
+      # Tetris only, and the disk is wiped on every deploy
+      - key: FF_SAVE_GAME_FRAMES
+        value: '0'
+      # Asked for when the Blueprint is first created
+      - key: TWITCH_CLIENT_ID
+        sync: false
+      - key: TWITCH_CLIENT_SECRET
+        sync: false
+
+databases:
+  - name: dripfeed-db
+    region: ohio
+    plan: 0.1c-256mb
+    diskSizeGB: 1
+    postgresMajorVersion: '17'
+    ipAllowList: [] # only reachable from the site itself

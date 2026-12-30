@@ -76,21 +76,11 @@
             </table>
         </div>
         <div class="block">
-            <% if (!providers.google) { %>
-                <a class="button" href="/auth/link/google">
-                    <img src="/images/identity_providers/google.png" width="30" height="30" />&nbsp;Link Google account
+            <% login_providers.filter(({ id }) => !providers[id]).forEach(({ id, name }) => { %>
+                <a class="button" href="/auth/link/<%= id %>">
+                    <img src="/images/identity_providers/<%= id %>.png" width="30" height="30" />&nbsp;Link <%= name %> account
                 </a>
-            <% } %>
-            <% if (!providers.twitch) { %>
-                <a class="button" href="/auth/link/twitch">
-                    <img src="/images/identity_providers/twitch.png" width="30" height="30" />&nbsp;Link Twitch account
-                </a>
-            <% } %>
-            <% if (!providers.discord) { %>
-                <a class="button" href="/auth/link/discord">
-                    <img src="/images/identity_providers/discord.png" width="30" height="30" />&nbsp;Link Discord account
-                </a>
-            <% } %>
+            <% }) %>
         </div>
 	</div>
 </section>

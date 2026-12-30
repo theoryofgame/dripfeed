@@ -5,6 +5,7 @@ import site from './site.js';
 import { getSafeRedirectPath } from './redirect.js';
 import { createPeerjsOptionsHandler } from './peerjs.js';
 import cors from 'cors';
+import { getLoginProviders } from './loginProviders.js';
 import { createTetrisGate } from './tetrisGate.js';
 import { createWasmStaticMiddleware } from './wasm_static.js';
 
@@ -22,10 +23,18 @@ const app = express();
 app.disable('x-powered-by');
 app.set('view engine', 'ejs');
 app.locals.site = site;
+app.locals.login_providers = getLoginProviders();
 app.locals.tetris_enabled = config.get('server.enable_tetris');
 app.set('trust proxy', 1); // trust first proxy (i.e. heroku) -- needed to get req.protocol correctly
 
 app.use(cors());
+
+// For the host's health checks, which arrive every few seconds: answered before the session
+// middleware, which would store a new session for each one. Deliberately doesn't check the
+// database: a failing check gets the server restarted, which would end every live race.
+app.get('/healthz', (_req, res) => {
+	res.type('text/plain').send('ok');
+});
 
 const pMap = {
 	http: 'https',

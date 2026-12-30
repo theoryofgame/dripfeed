@@ -68,7 +68,7 @@ Sprite bottles draw at whole multiples of the 8px NES tile, so every pixel stays
 
 ## Getting started
 
-There's no hosted version yet, so you run the server yourself (see [Local setup](#local-setup)). Then:
+There's no hosted version yet, so you run the server yourself (see [Local setup](#local-setup), or [Deploying to Render](docs/deploy_render.md) to put it online). Then:
 
 1. Log in, then open **Dr. Mario: capture my gameplay** from the user menu ([`/room/drmario/producer`](http://localhost:5000/room/drmario/producer)). Pick your capture source and layout (single-player or versus), click the two inside corners of the bottle to calibrate, and press Connect.
 2. Find your layout URLs on the renderers page, [`http://localhost:5000/renderers`](http://localhost:5000/renderers). A Dr. Mario layout's URL is `http://localhost:5000/view/<layout>/<secret>`, for example `/view/drmario_versus_drmc/<secret>`.

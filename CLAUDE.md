@@ -21,6 +21,7 @@ This fork (`drmariotrischamps`, forked from `nestrischamps/nestrischamps`, publi
 - `npm run session` — utility script to set local session ids for dev/testing
 - Local Postgres DB: apply `setup/db.sql`, plus any dated migration files in `setup/` in chronological order (e.g. `20250630.sql`) for schema changes not yet folded into `db.sql`
 - Docker: `docker compose up --build` spins up the app, Postgres, and self-hosted PeerJS/coturn containers; see `compose.yml` and `.env.example` for env vars, `docs/self_hosting.md` for details
+- Render: `render.yaml` + `docs/deploy_render.md`. `scripts/setup_db.js` runs before each deploy (creates the tables in an empty database, without `db.sql`'s guessable-secret local players when public; never applies dated `setup/` files). `/healthz` is answered before the session middleware so health checks don't create sessions. Login buttons only show for providers with credentials (`modules/loginProviders.js`)
 
 Required `.env` vars for local dev: `DATABASE_URL` (Postgres connection URI) and optionally `FF_SAVE_GAME_FRAMES=1` (persists captured game frames to `./games/` for replay/analysis). Full config schema (all env vars, including Twitch/Discord/Google OAuth, S3 game-frame storage, TURN server) lives in `modules/config.js` (uses `convict`) — that file is the source of truth for every env var the app reads.
 

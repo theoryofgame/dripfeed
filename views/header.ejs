@@ -124,15 +124,11 @@
 						<a class="navbar-link" href="/auth/login">Log in</a>
 
 						<div class="navbar-dropdown is-right">
-							<a class="navbar-item" href="/auth/twitch">
-								<img src="/images/identity_providers/twitch.png" width="20" height="20" /><strong>Log in with Twitch</strong>
+							<% login_providers.forEach(({ id, name }) => { %>
+							<a class="navbar-item" href="/auth/<%= id %>">
+								<img src="/images/identity_providers/<%= id %>.png" width="20" height="20" /><strong>Log in with <%= name %></strong>
 							</a>
-							<a class="navbar-item" href="/auth/discord">
-								<img src="/images/identity_providers/discord.png" width="20" height="20" /><strong>Log in with Discord</strong>
-							</a>
-							<a class="navbar-item" href="/auth/google">
-								<img src="/images/identity_providers/google.png" width="20" height="20" /><strong>Log in with Google</strong>
-							</a>
+							<% }) %>
 						</div>
 					</div>
 				<% } %>

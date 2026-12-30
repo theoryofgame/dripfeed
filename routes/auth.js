@@ -379,7 +379,7 @@ router.get('/discord/callback', async (req, res) => {
 			}
 		);
 
-		console.log(`Retrieved oauth token`, token);
+		console.log(`Retrieved oauth token`);
 
 		// finally can get user data from user id
 		const { body: user_object } = await got.get(
@@ -391,8 +391,6 @@ router.get('/discord/callback', async (req, res) => {
 				responseType: 'json',
 			}
 		);
-
-		console.log({ data: user_object });
 
 		// transform discord response into twitch-like user object
 		user_object.profile_image_url = `https://cdn.discordapp.com/avatars/${user_object.id}/${user_object.avatar}?size=512`;
