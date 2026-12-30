@@ -1,0 +1,15 @@
+<dl>
+<% list.forEach(layout => { %>
+<dt id="<%= layout.file %>"><%= layout.info?.title ?? layout.file.replace(/_/g, ' ') %></dt>
+<dd>
+	<% if (layout.info?.description) { %>
+		<p><%= layout.info.description %></p>
+	<% } %>
+
+	<a href="/view/<%= layout.file %>/<%= secret %>">-</a>
+	<% layout.screenshot_uris.forEach(uri => { %>
+	<img src="/<%= uri %>" width="640" loading="lazy"/>
+	<% }) %>
+</dd>
+<% }) %>
+</dl>

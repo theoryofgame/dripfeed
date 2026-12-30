@@ -41,7 +41,10 @@ const start = Date.now();
 		}
 
 		if (/\.webp$/.test(filename)) {
-			layout_data.screenshot_uris.push(filename.replace(/^public\//, ''));
+			// glob returns backslashes on Windows
+			layout_data.screenshot_uris.push(
+				filename.replace(/\\/g, '/').replace(/^public\//, '')
+			);
 		} else if (/\.json$/.test(filename)) {
 			try {
 				layout_data.info = JSON.parse(fs.readFileSync(filename));

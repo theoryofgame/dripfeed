@@ -34,9 +34,29 @@
 
 		<p>There are many templates you can try. Play around to get a sense of them all.</p>
 
-		<p>Your OBS browser sources must have a canva size of 1280x720 to show the layouts fully.</p>
+		<p>Your OBS browser sources must have a canvas size of 1280x720 to show the layouts fully, unless a layout says otherwise.</p>
 
-		<p>The background in the layouts is tunable. Use the query string <strong>?bg=X</strong> to change it, where X is a number as follow:</p>
+		<ul>
+			<li><a href="#drmario">Dr. Mario layouts</a></li>
+			<li><a href="#single">Tetris single player layouts</a></li>
+			<li><a href="#competition">Tetris competition layouts</a></li>
+		</ul>
+
+		<%
+		const isDrMario = layout => layout.file.startsWith('drmario_');
+		const drMarioLayouts = layouts._types['1p'].filter(isDrMario);
+		const tetrisLayouts = layouts._types['1p'].filter(layout => !isDrMario(layout));
+		%>
+
+		<h2 class="title is-2" id="drmario">Dr. Mario layouts</h2>
+
+		<p>These show what your <a href="/room/drmario/producer">Dr. Mario producer page</a> is capturing, so keep that page open and connected.</p>
+
+		<%- include('partials/layout_list', { list: drMarioLayouts }) %>
+
+		<h2 class="title is-2" id="single">Tetris single player layouts</h2>
+
+		<p>The background in the Tetris layouts is tunable. Use the query string <strong>?bg=X</strong> to change it, where X is a number as follow:</p>
 		<ol start="0">
 			<li>Transparent background</li>
 			<li>Black background with randomly positioned tetris tiles: <img src="/docs/backgrounds/tiles.jpg" /></li>
@@ -44,44 +64,13 @@
 			<li>Rainbow Nestrischamps animated background: <img src="/docs/backgrounds/nestrischamps_rainbow.jpg" /></li>
 		</ol>
 
-		<h2 id="single">Single player layouts</h2>
+		<%- include('partials/layout_list', { list: tetrisLayouts }) %>
 
-		<dl>
-		<% layouts._types['1p'].forEach(layout => { %>
-		<dt id="<%= layout.file %>"><%= layout.file.replace(/_/g, ' ') %></dt>
-		<dd>
-			<% if (layout.info && layout.info.description) { %>
-				<p><%= layout.info.description %></p>
-			<% } %>
-			
-			<a href="/view/<%= layout.file %>/<%= secret %>">-</a>
-			<% layout.screenshot_uris.forEach(uri => { %>
-			<img src="<%= uri %>" width="640" loading="lazy"/>
-			<% }) %>
-		</dd>
-		<% }) %>
-		</dl>
-
-		<h2 class="title is-2" id="competition">Competition layouts</h2>
+		<h2 class="title is-2" id="competition">Tetris competition layouts</h2>
 
 		<p>All competition layouts have native video enabled by default. To disable video, add a query string argument <strong>?video=0</strong> to the renderer URL.</p>
 
-		<dl>
-		<% layouts._types.mp.forEach(layout => { %>
-		<dt id="<%= layout.file %>"><%= layout.file.replace(/_/g, ' ') %></dt>
-		<dd>
-			<% if (layout.info && layout.info.description) { %>
-				<p><%= layout.info.description %></p>
-			<% } %>
-
-			<a href="/view/<%= layout.file %>/<%= secret %>">-</a>
-			<% layout.screenshot_uris.forEach(uri => { %>
-			<img src="<%= uri %>" width="640" loading="lazy"/>
-			<% }) %>
-
-		</dd>
-		<% }) %>
-		</dl>
+		<%- include('partials/layout_list', { list: layouts._types.mp }) %>
 
 		<p>If you'd like to change your secret, visit your <a href="/settings">settings</a> page to revoke the token (and generate a new one)</p>
 
