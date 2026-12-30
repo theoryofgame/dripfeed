@@ -713,7 +713,7 @@ export class NTC_Producer_Wizard extends NtcComponent {
 				message += `\n\n${JSON.stringify(err.cause)}`;
 			}
 
-			message += `\n\nTry again, or contact NesTrisChamps devs for assistance.`;
+			message += `\n\nTry again, or report an issue from the site menu.`;
 
 			alert(message);
 			return;

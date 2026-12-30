@@ -2,8 +2,8 @@
 <html>
 <head>
 	<%- include('partials/head_meta') %>
-	<title>NesTrisChamps: Privacy</title>
-	<meta name="description" content="Login to access NestrisChamps tracking features" />
+	<title><%= site.name %>: Privacy</title>
+	<meta name="description" content="<%= site.name %>: <%= site.tagline %>" />
 
 	<link rel="stylesheet" href="/vendor/bulma.1.0.4.min.css">
 	<style>
@@ -19,12 +19,15 @@
 <section class="section">
 	<div class="container">
 		<h1 class="title is-1">
-			NesTrisChamps: Privacy
+			<%= site.name %>: Privacy
 		</h1>
-		<p class="block">NesTrisChamps contains NO PASSWORDS. Login into NesTrisChamps is done via third party identity providers like <a href="https://google.com">Google</a> or <a href="https://twitch.tv">Twitch</a>.</p>
-        <p class="block">Game data are freely available to anyone on the web.</p>
-        <p class="block">Sensitive Data like Date of Birth are never revealed, they are only used to compute age.</p>
-        <p class="block">NesTrisChamps doesn't sell or release any personal data to anyone.</p>
+		<p class="block"><strong>Logging in:</strong> you log in through Twitch, Discord or Google, so <%= site.name %> never sees your password. It stores what that service shares: your account ID, username, display name, profile picture, description and email address. A cookie keeps you logged in.</p>
+		<p class="block"><strong>Your profile:</strong> anything you add on the settings page, such as your country, is stored too. Your date of birth is never shown; it is only used to work out your age.</p>
+		<p class="block"><strong>Dr. Mario:</strong> games aren't saved to the database. Your capture page sends the game state, not your video, and it goes to your own layouts and to any Speed race you join. The server keeps the last 10 minutes in memory for troubleshooting. You can download that, and so can the organizer of a race you're playing in.</p>
+		<p class="block"><strong>Tetris:</strong> scores and games you play with the Tetris capture page are saved, and anyone on the web can see them.</p>
+		<p class="block"><strong>Twitch chat:</strong> if you log in with Twitch, the server may read your channel's public chat so that layouts can react to it.</p>
+		<p class="block"><%= site.name %> doesn't sell your personal data and doesn't use analytics or advertising trackers. The Tetris progress chart loads its charting library from Highcharts, which can see your IP address.</p>
+		<p class="block">Questions about your data? <a href="<%= site.issues_url %>">Open an issue on GitHub</a>. Issues are public, so don't include anything private.</p>
 	</div>
 </section>
 

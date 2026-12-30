@@ -28,7 +28,7 @@ function playUnfocusedAlarm() {
 			{
 				username: '_system',
 				display_name: 'System',
-				message: 'Warning! Nestris champs OCR page is not active!',
+				message: 'Warning! Drip Feed OCR page is not active!',
 			},
 			{ now: true, callback: playUnfocusedAlarm }
 		);

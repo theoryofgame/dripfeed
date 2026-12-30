@@ -2,7 +2,7 @@
 <html>
 <head>
 		<%- include('partials/head_meta') %>
-		<title>NestrisChamps: user settings</title>
+		<title><%= site.name %>: Settings</title>
 		<link rel="stylesheet" href="/vendor/bulma.1.0.4.min.css">
 		<style>
 			.navbar-item img {
@@ -49,7 +49,7 @@
 		<h1 class="title is-1">
 			<%= db_user.display_name %> settings
 		</h1>
-		<p>Thanks for using NestrisChamps <%= db_user.display_name %>!</p>
+		<p>Thanks for using <%= site.name %>, <%= db_user.display_name %>!</p>
 		<p>&nbsp;</p>
 	</div>
 	<div class="container">
@@ -180,8 +180,8 @@
 				</fieldset>
 
 				<fieldset class="fieldset content">
-					<legend>Personal Best</legend>
-					<p>Depending on when you started to use NestrisChamps, and how often you use it, your PB may not be in NestrisChamps' database. Here you have the ability to manually set <strong>one PB per start level</strong> in NestrisChamps' database.</p>
+					<legend>Tetris Personal Best</legend>
+					<p>Depending on when you started to use <%= site.name %>, and how often you use it, your PB may not be in the <%= site.name %> database. Here you have the ability to manually set <strong>one PB per start level</strong> in the <%= site.name %> database.</p>
 
 					<div class="field">
 						<label class="label">PB</label>

@@ -2,7 +2,7 @@
 <html>
 <head>
 		<%- include('partials/head_meta') %>
-		<title>NestrisChamps: renderers</title>
+		<title><%= site.name %>: Layouts</title>
 		<link rel="stylesheet" href="/vendor/bulma.1.0.4.min.css">
 		<style>
 			.navbar-item img {
@@ -27,7 +27,7 @@
 
 <section class="section">
 	<div class="container content">
-		<h1 class="title is-1">Nestrischamps Layouts</h1>
+		<h1 class="title is-1">Layouts</h1>
 		<p>On this page, you will find URLs for layouts you can use in your OBS' browser sources.</p>
 
 		<p>Those URLs identify <b>YOU</b> as a user, do NOT share them. They contain your secret identifier <b><%= secret %></b> (see <a href="/docs/">documentation</a> for details).</p>
@@ -60,8 +60,8 @@
 		<ol start="0">
 			<li>Transparent background</li>
 			<li>Black background with randomly positioned tetris tiles: <img src="/docs/backgrounds/tiles.jpg" /></li>
-			<li>Green Nestrischamps animated background (branding FTW!): <img src="/docs/backgrounds/nestrischamps_green.jpg" /></li>
-			<li>Rainbow Nestrischamps animated background: <img src="/docs/backgrounds/nestrischamps_rainbow.jpg" /></li>
+			<li>Green NestrisChamps animated background: <img src="/docs/backgrounds/nestrischamps_green.jpg" /></li>
+			<li>Rainbow NestrisChamps animated background: <img src="/docs/backgrounds/nestrischamps_rainbow.jpg" /></li>
 		</ol>
 
 		<%- include('partials/layout_list', { list: tetrisLayouts }) %>

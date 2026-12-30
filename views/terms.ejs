@@ -2,8 +2,8 @@
 <html>
 <head>
 	<%- include('partials/head_meta') %>
-	<title>NesTrisChamps: Terms of Service</title>
-	<meta name="description" content="Login to access NestrisChamps tracking features" />
+	<title><%= site.name %>: Terms of Service</title>
+	<meta name="description" content="<%= site.name %>: <%= site.tagline %>" />
 	<link rel="stylesheet" href="/vendor/bulma.1.0.4.min.css">
 	<style>
 		.navbar-item img {
@@ -18,13 +18,12 @@
 <section class="section">
 	<div class="container">
 		<h1 class="title is-1">
-			NesTrisChamps: Terms of Service
+			<%= site.name %>: Terms of Service
 		</h1>
-		<p class="block">NesTrisChamps is Open Source, hosted on github <a href="https://github.com/nestrischamps/nestrischamps">here</a>.</p>
-        <p class="block">nestrischamps.io is an online, freely available version of NesTrisChamps.</p>
-        <p class="block">It runs on a single server. So, please be nice and do not abuse the service.</p>
-		<p class="block">All game data is freely available to all.</p>
-        <p class="block">Yobi, the creator of NesTrisChamps and operator of nestrischamps.io reserves the right to ban you if you misbehave.</p>
+		<p class="block"><%= site.name %> is a free, open source fan project, run by <a href="<%= site.operator_url %>"><%= site.operator %></a>. The <a href="<%= site.repo_url %>">code is on GitHub</a>, under the MIT license.</p>
+		<p class="block">It is provided as is. It may be slow, change or go offline, so don't rely on it as the only record of a match.</p>
+		<p class="block">Please be nice and don't abuse the service. <%= site.operator %> may block accounts that misbehave.</p>
+		<p class="block"><%= site.name %> isn't affiliated with or endorsed by Nintendo. It is built on <a href="<%= site.ntc_url %>">NestrisChamps</a>, which is a separate site with its own operator and terms.</p>
 	</div>
 </section>
 

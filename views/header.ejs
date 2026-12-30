@@ -1,13 +1,6 @@
 <nav class="navbar" role="navigation" aria-label="main navigation">
 	<div class="navbar-brand">
-		<a class="navbar-item" href="/">
-			<picture>
-				<source 
-				  srcset="/brand/logo_header.2.dark.png" 
-				  media="(prefers-color-scheme: dark)" />
-				  <img src="/brand/logo_header.2.png" width="180" height="34">
-			</picture>
-		</a>
+		<a class="navbar-item has-text-weight-bold is-size-4" href="/"><%= site.name %></a>
 	</div>
 
 	<div class="navbar-menu">
@@ -23,28 +16,16 @@
 
 				<div class="navbar-dropdown">
 					<a class="navbar-item" href="/#stats">
-						Statistics
-					</a>
-					<a class="navbar-item" href="/#recordings_n_replays">
-						Recording and Replays
+						Stats
 					</a>
 					<a class="navbar-item" href="/#layouts">
 						Layouts
 					</a>
-					<a class="navbar-item" href="/#game_hosting_n_tournaments">
-						Game Hosting and Tournaments
+					<a class="navbar-item" href="/#races_n_practice">
+						Speed Races and Practice
 					</a>
-					<a class="navbar-item" href="/#features_n_tools">
-						Features and Tools
-					</a>
-					<a class="navbar-item" href="/#philosophy">
-						Philosophy
-					</a>
-
-					<hr class="navbar-divider">
-
-					<a class="navbar-item" href="https://discord.gg/ZsMFdhzyk3">
-						Join discord
+					<a class="navbar-item" href="/#about">
+						About
 					</a>
 
 					<hr class="navbar-divider">
@@ -59,7 +40,11 @@
 
 					<hr class="navbar-divider">
 
-					<a class="navbar-item" href="https://github.com/nestrischamps/nestrischamps/issues/new">
+					<a class="navbar-item" href="<%= site.repo_url %>">
+						Source code
+					</a>
+
+					<a class="navbar-item" href="<%= site.issues_url %>">
 						Report an issue
 					</a>
 				</div>
@@ -77,32 +62,8 @@
 
 					<div class="navbar-dropdown is-right">
 						<a class="navbar-item" href="/renderers">
-							My renderers
+							My layouts
 						</a>
-						<a class="navbar-item" href="/room/producer">
-							Capture my gameplay into my private room
-						</a>
-						<a class="navbar-item" href="/room/emu">
-							Play online emulator into my private room
-						</a>
-						<a class="navbar-item" href="/room/u/<%=user.login%>/producer">
-							Capture my gameplay into my match room
-						</a>
-						<a class="navbar-item" href="/room/u/<%=user.login%>/emu">
-							Play online emulator into my match room
-						</a>
-						<a class="navbar-item" href="/room/admin">
-							Administer my match room
-						</a>
-						<a class="navbar-item" href="/stats/scores">
-							My scores and replays
-						</a>
-						<a class="navbar-item" href="/stats/progress">
-							My progress chart
-						</a>
-
-						<hr class="navbar-divider">
-
 						<a class="navbar-item" href="/room/drmario/producer">
 							Dr. Mario: capture my gameplay
 						</a>
@@ -111,6 +72,30 @@
 						</a>
 						<a class="navbar-item" href="/room/drmario/practice_admin">
 							Dr. Mario: practice controls
+						</a>
+
+						<hr class="navbar-divider">
+
+						<a class="navbar-item" href="/room/producer">
+							Tetris: capture my gameplay into my private room
+						</a>
+						<a class="navbar-item" href="/room/emu">
+							Tetris: play online emulator into my private room
+						</a>
+						<a class="navbar-item" href="/room/u/<%=user.login%>/producer">
+							Tetris: capture my gameplay into my match room
+						</a>
+						<a class="navbar-item" href="/room/u/<%=user.login%>/emu">
+							Tetris: play online emulator into my match room
+						</a>
+						<a class="navbar-item" href="/room/admin">
+							Tetris: administer my match room
+						</a>
+						<a class="navbar-item" href="/stats/scores">
+							Tetris: my scores and replays
+						</a>
+						<a class="navbar-item" href="/stats/progress">
+							Tetris: my progress chart
 						</a>
 
 						<hr class="navbar-divider">

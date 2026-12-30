@@ -1,6 +1,7 @@
 import express from 'express';
 import middlewares from './middlewares.js';
 import config from './config.js';
+import site from './site.js';
 import { getSafeRedirectPath } from './redirect.js';
 import { createPeerjsOptionsHandler } from './peerjs.js';
 import cors from 'cors';
@@ -19,6 +20,7 @@ const app = express();
 
 app.disable('x-powered-by');
 app.set('view engine', 'ejs');
+app.locals.site = site;
 app.set('trust proxy', 1); // trust first proxy (i.e. heroku) -- needed to get req.protocol correctly
 
 app.use(cors());

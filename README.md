@@ -1,6 +1,8 @@
-# DrMarioTrisChamps
+# Drip Feed
 
-DrMarioTrisChamps is a browser-based capture, broadcast and rendering system for **NES Dr. Mario**, built as a fork of [NESTrisChamps](https://github.com/nestrischamps/nestrischamps).
+**Live stats and layouts for NES Dr. Mario streamers.**
+
+Drip Feed (repo name: `drmariotrischamps`) is a browser-based capture, broadcast and rendering system for **NES Dr. Mario**, built as a fork of [NESTrisChamps](https://github.com/nestrischamps/nestrischamps).
 
 A capture page reads the game straight off your video feed: the bottle, the next pill, the score panel and round results. It streams that game state to a server, which rebroadcasts it to one or more layouts. Each layout is a 1280x720 HTML page you drop into [OBS](https://obsproject.com/) as a [Browser Source](https://obsproject.com/wiki/Sources-Guide#browsersource). Because the layouts receive game *data* rather than video, they can redraw the bottles from scratch with the real NES sprite art and compute live stats on top.
 

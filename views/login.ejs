@@ -2,8 +2,8 @@
 <html>
 <head>
 	<%- include('partials/head_meta') %>
-	<title>NestrisChamps: Login with Twitch</title>
-	<meta name="description" content="Login to access NestrisChamps tracking features" />
+	<title><%= site.name %>: Log in</title>
+	<meta name="description" content="<%= site.name %>: <%= site.tagline %>" />
 
 	<link rel="stylesheet" href="/vendor/bulma.1.0.4.min.css">
 	<style>
@@ -21,7 +21,7 @@
 		<h1 class="title is-1">
 			Login is required
 		</h1>
-		<p class="block">In order to use NestrisChamps's features, you must be logged in. Click the button below to get started.</p>
+		<p class="block">In order to use <%= site.name %>, you must be logged in. Click the button below to get started.</p>
 		
 		<p class="block buttons are-medium">
 			<a class="button" href="/auth/twitch">

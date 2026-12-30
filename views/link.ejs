@@ -2,8 +2,8 @@
 <html>
 <head>
 	<%- include('partials/head_meta') %>
-	<title>NestrisChamps: Login with Twitch</title>
-	<meta name="description" content="Login to access NestrisChamps tracking features" />
+	<title><%= site.name %>: Linked accounts</title>
+	<meta name="description" content="<%= site.name %>: <%= site.tagline %>" />
 
 	<link rel="stylesheet" href="/vendor/bulma.1.0.4.min.css">
     <style>
@@ -24,8 +24,8 @@
 
         <div class="block">
             <ul>
-                <li>NTC user ID: <strong><%= user.id %></strong></li>
-                <li>NTC username (used in room links): <strong><%= user.login %></strong></li>
+                <li>User ID: <strong><%= user.id %></strong></li>
+                <li>Username (used in room links): <strong><%= user.login %></strong></li>
             </dl>
         </div>
     
