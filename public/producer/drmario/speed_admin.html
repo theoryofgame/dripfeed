@@ -101,12 +101,18 @@
 
 		<section id="admin-connection-section">
 			<h3>1. Connect</h3>
-			<p class="hint">
+			<p class="hint" data-login-only hidden>
+				Connects as <strong data-login></strong>, the account you're logged in
+				with.
+			</p>
+			<p class="hint" data-secret-only>
 				Your own account secret -- this room is owned by whichever account
 				connects here. Saved automatically.
 			</p>
-			<label for="admin-secret">Secret</label>
-			<input id="admin-secret" type="text" autocomplete="off" />
+			<span data-secret-only>
+				<label for="admin-secret">Secret</label>
+				<input id="admin-secret" type="text" autocomplete="off" />
+			</span>
 			<button id="admin-connect">Connect</button>
 			<button id="admin-disconnect">Disconnect</button>
 			<span id="admin-status" class="disconnected">Disconnected</span>
@@ -116,8 +122,8 @@
 			<h3>2. Players</h3>
 			<p class="hint">
 				Send players this link. It opens their producer page set up to join your
-				race; they connect with their own secret, then show up below. Nothing of
-				theirs is on stream until you give them a slot.
+				race; once they press Connect, they show up below. Nothing of theirs is
+				on stream until you give them a slot.
 			</p>
 			<div class="player-row">
 				<input
@@ -233,6 +239,6 @@
 			</div>
 		</section>
 
-		<script type="module" src="./speed_admin.js"></script>
+		<script type="module" src="/producer/drmario/speed_admin.js"></script>
 	</body>
 </html>

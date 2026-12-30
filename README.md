@@ -68,18 +68,20 @@ Sprite bottles draw at whole multiples of the 8px NES tile, so every pixel stays
 
 There's no hosted version yet, so you run the server yourself (see [Local setup](#local-setup)). Then:
 
-1. Open the **producer** page, [`http://localhost:5000/producer/drmario/producer.html`](http://localhost:5000/producer/drmario/producer.html). Pick your capture source and layout (single-player or versus), enter your secret, and click the two inside corners of the bottle to calibrate.
-2. Find your secret and layout URLs on the renderers page, [`http://localhost:5000/renderers`](http://localhost:5000/renderers). A Dr. Mario layout's URL is `http://localhost:5000/view/<layout>/<secret>`, for example `/view/drmario_versus_drmc/<secret>`.
+1. Log in, then open **Dr. Mario: capture my gameplay** from the user menu ([`/room/drmario/producer`](http://localhost:5000/room/drmario/producer)). Pick your capture source and layout (single-player or versus), click the two inside corners of the bottle to calibrate, and press Connect.
+2. Find your layout URLs on the renderers page, [`http://localhost:5000/renderers`](http://localhost:5000/renderers). A Dr. Mario layout's URL is `http://localhost:5000/view/<layout>/<secret>`, for example `/view/drmario_versus_drmc/<secret>`.
 3. In OBS, add a Browser Source with that URL at **1280x720**, with hardware acceleration enabled (under Advanced Settings).
 4. Play. The layout redraws your game live.
 
 Keep the producer in its own window, not a background tab: browsers throttle background tabs, and the capture gets choppy.
 
-Other pages, all under `/producer/drmario/`:
+The other pages:
 
-- **`speed_admin.html`**: runs a Speed race. Send players the join link it shows, give two of them a slot, set the level set and best-of, call race results. Point the `drmario_speed` view at the *organizer's* secret.
-- **`practice_admin.html`**: sets the level set and resets runs for the practice layouts.
-- **`harness.html`**: a standalone OCR testing page with no server connection. Useful for checking a capture setup.
+- **Dr. Mario: run a Speed race** ([`/room/drmario/speed_admin`](http://localhost:5000/room/drmario/speed_admin)): runs a Speed race. Send players the join link it shows, give two of them a slot, set the level set and best-of, call race results. Point the `drmario_speed` view at the *organizer's* secret.
+- **Dr. Mario: practice controls** ([`/room/drmario/practice_admin`](http://localhost:5000/room/drmario/practice_admin)): sets the level set and resets runs for the practice layouts.
+- [`/producer/drmario/harness.html`](http://localhost:5000/producer/drmario/harness.html): a standalone OCR testing page with no server connection. Useful for checking a capture setup.
+
+The first three also work without logging in, by pasting your account's secret, at `/producer/drmario/producer.html`, `speed_admin.html` and `practice_admin.html` (private servers only; a public server redirects them to the logged-in pages).
 
 ## Local setup
 

@@ -6,6 +6,7 @@
 
 import Connection from '/js/connection.js';
 import { saveFrameLog } from './frameLogDownload.js';
+import { setUpPageLogin, socketUrl } from './pageLogin.js';
 
 const SECRET_STORAGE_KEY = 'drmario_speed_admin_secret';
 
@@ -28,6 +29,7 @@ function saveToStorage(key, value) {
 const adminSecretInput = document.getElementById('admin-secret');
 const adminStatusEl = document.getElementById('admin-status');
 adminSecretInput.value = loadFromStorage(SECRET_STORAGE_KEY) || '';
+const loggedIn = setUpPageLogin();
 
 let connection = null;
 
@@ -40,20 +42,19 @@ function send(message) {
 	connection?.send(message);
 }
 
-document.getElementById('admin-connect').addEventListener('click', () => {
-	const secret = adminSecretInput.value.trim();
-	if (!secret) return;
-
-	saveToStorage(SECRET_STORAGE_KEY, secret);
+const connectButton = document.getElementById('admin-connect');
+connectButton.addEventListener('click', () => {
+	const secret = loggedIn ? null : adminSecretInput.value.trim();
+	if (!loggedIn) {
+		if (!secret) return;
+		saveToStorage(SECRET_STORAGE_KEY, secret);
+	}
 
 	if (connection) {
 		connection.close();
 	}
 
-	const wsProtocol = location.protocol.match(/^https/i) ? 'wss:' : 'ws:';
-	const url = `${wsProtocol}//${location.host}/ws/room/drmario/speed/admin/${secret}`;
-
-	connection = new Connection(url);
+	connection = new Connection(socketUrl(location, 'speed/admin', secret));
 	connection.onOpen = () => setAdminStatus('Connected', true);
 	connection.onBreak = () =>
 		setAdminStatus('Connection lost, retrying...', false);
@@ -216,7 +217,7 @@ function renderState(state) {
 		syncInput.value = state.syncWindowSeconds;
 	}
 
-	joinLinkInput.value = `${location.origin}/producer/drmario/producer.html?race=${encodeURIComponent(state.hostLogin)}`;
+	joinLinkInput.value = `${location.origin}/room/drmario/producer?race=${encodeURIComponent(state.hostLogin)}`;
 	renderJoinedPlayers(state);
 
 	state.players.forEach((player, slot) => {
@@ -231,3 +232,6 @@ function renderState(state) {
 		document.getElementById(`${key}-clear`).disabled = !player.id;
 	});
 }
+
+// Nothing to type in when logged in, so connect right away.
+if (loggedIn) connectButton.click();

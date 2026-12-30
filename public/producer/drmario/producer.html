@@ -295,14 +295,23 @@
 
 		<section id="broadcast-section">
 			<h3>2. Broadcast</h3>
-			<p class="hint">
-				Your account secret (same one used for the Tetris producer). Saved
-				automatically. Never share it: to join a Speed race (single-player
-				layout), enter the organizer's login instead, and they'll put you in the
-				race. Leave that blank to broadcast on your own.
+			<p class="hint" data-login-only hidden>
+				Connects as <strong data-login></strong>, the account you're logged in
+				with.
 			</p>
-			<label for="secret">Secret</label>
-			<input id="secret" type="text" autocomplete="off" />
+			<p class="hint" data-secret-only>
+				Your account secret (same one used for the Tetris producer). Saved
+				automatically. Never share it.
+			</p>
+			<p class="hint">
+				To join a Speed race (single-player layout), enter the organizer's
+				login, and they'll put you in the race. Leave it blank to broadcast on
+				your own.
+			</p>
+			<span data-secret-only>
+				<label for="secret">Secret</label>
+				<input id="secret" type="text" autocomplete="off" />
+			</span>
 			<span id="race-host-row">
 				<label for="race-host">Speed race organizer</label>
 				<input
@@ -339,6 +348,6 @@
 
 		<video id="video" style="display: none" muted playsinline></video>
 
-		<script type="module" src="./producer.js"></script>
+		<script type="module" src="/producer/drmario/producer.js"></script>
 	</body>
 </html>

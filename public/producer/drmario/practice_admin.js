@@ -8,6 +8,7 @@
 
 import Connection from '/js/connection.js';
 import { saveFrameLog } from './frameLogDownload.js';
+import { setUpPageLogin, socketUrl } from './pageLogin.js';
 
 const SECRET_STORAGE_KEY = 'drmario_practice_admin_secret';
 const LEVEL_START_KEY = 'drmario_practice_admin_level_start';
@@ -32,6 +33,7 @@ function saveToStorage(key, value) {
 const adminSecretInput = document.getElementById('admin-secret');
 const adminStatusEl = document.getElementById('admin-status');
 adminSecretInput.value = loadFromStorage(SECRET_STORAGE_KEY) || '';
+const loggedIn = setUpPageLogin();
 
 const levelStartInput = document.getElementById('level-start');
 const levelCountInput = document.getElementById('level-count');
@@ -51,20 +53,19 @@ function send(message) {
 	connection?.send(message);
 }
 
-document.getElementById('admin-connect').addEventListener('click', () => {
-	const secret = adminSecretInput.value.trim();
-	if (!secret) return;
-
-	saveToStorage(SECRET_STORAGE_KEY, secret);
+const connectButton = document.getElementById('admin-connect');
+connectButton.addEventListener('click', () => {
+	const secret = loggedIn ? null : adminSecretInput.value.trim();
+	if (!loggedIn) {
+		if (!secret) return;
+		saveToStorage(SECRET_STORAGE_KEY, secret);
+	}
 
 	if (connection) {
 		connection.close();
 	}
 
-	const wsProtocol = location.protocol.match(/^https/i) ? 'wss:' : 'ws:';
-	const url = `${wsProtocol}//${location.host}/ws/room/drmario/practice/admin/${secret}`;
-
-	connection = new Connection(url);
+	connection = new Connection(socketUrl(location, 'practice/admin', secret));
 	connection.onOpen = () => setAdminStatus('Connected', true);
 	connection.onBreak = () =>
 		setAdminStatus('Connection lost, retrying...', false);
@@ -108,3 +109,6 @@ document.getElementById('frame-log').addEventListener('click', () => {
 document.getElementById('qualify-reset-run').addEventListener('click', () => {
 	send(['qualifyPracticeResetRun']);
 });
+
+// Nothing to type in when logged in, so connect right away.
+if (loggedIn) connectButton.click();

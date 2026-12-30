@@ -6,6 +6,7 @@ import Connection from '../modules/Connection.js';
 import config from '../modules/config.js';
 import { frameLogMessage } from '../domains/DrMarioProducer.js';
 import { createDrMarioSocketServer } from '../modules/drMarioSocketServer.js';
+import { parseDrMarioSessionPath } from '../modules/drMarioSocketPath.js';
 
 function passThrough(cb) {
 	cb();
@@ -140,9 +141,13 @@ export default function init(server, wss) {
 			/^\/ws\/room\/drmario\/speed\/admin\/([a-zA-Z0-9-]+)/
 		);
 
-		request.is_drmario_speed_secret_admin = !!m;
+		// By secret only on a private server, like Tetris's own admin below: the secret is in every
+		// OBS source URL, too exposed to control a race with. Logged-in admins connect further down.
+		if (config.get('server.is_public')) m = null;
 
-		if (request.is_drmario_speed_secret_admin) {
+		request.is_drmario_speed_admin = !!m;
+
+		if (request.is_drmario_speed_admin) {
 			const connecting_user_secret = m[1];
 
 			const connecting_user = await UserDAO.getUserBySecret(
@@ -189,9 +194,11 @@ export default function init(server, wss) {
 			/^\/ws\/room\/drmario\/practice\/admin\/([a-zA-Z0-9-]+)/
 		);
 
-		request.is_drmario_practice_secret_admin = !!m;
+		if (config.get('server.is_public')) m = null; // same as the Speed admin above
 
-		if (request.is_drmario_practice_secret_admin) {
+		request.is_drmario_practice_admin = !!m;
+
+		if (request.is_drmario_practice_admin) {
 			const connecting_user_secret = m[1];
 
 			const connecting_user = await UserDAO.getUserBySecret(
@@ -228,9 +235,9 @@ export default function init(server, wss) {
 			/^\/ws\/room\/drmario\/(?:u\/([^/]+)\/)?producer\/([a-zA-Z0-9-]+)/
 		);
 
-		request.is_drmario_secret_producer = !!m;
+		request.is_drmario_producer = !!m;
 
-		if (request.is_drmario_secret_producer) {
+		if (request.is_drmario_producer) {
 			if (!request.drmario) {
 				request.drmario = {};
 			}
@@ -464,7 +471,17 @@ export default function init(server, wss) {
 				`WS: Retrieved user ${request.session.user.login} from session`
 			);
 
-			wss.handleUpgrade(request, socket, head, function (ws) {
+			// Dr Mario's own pages when opened logged in, see public/producer/drmario/pageLogin.js
+			const drmario = parseDrMarioSessionPath(request.nc_url.pathname);
+			if (drmario) {
+				const { speed_host_login, ...flags } = drmario;
+				Object.assign(request, flags);
+				request.drmario = { producer: { speed_host_login } };
+			}
+
+			const socketServer = drmario ? drMarioWss : wss;
+
+			socketServer.handleUpgrade(request, socket, head, function (ws) {
 				console.log('WS: handleUpgrade complete');
 				wss.emit('connection', ws, request);
 			});
@@ -514,8 +531,8 @@ export default function init(server, wss) {
 					? user.getDrMarioSpeedRoom()
 					: user.getDrMarioPrivateRoom();
 			room.addView(connection);
-		} else if (request.is_drmario_secret_producer) {
-			console.log(`Dr Mario Secret Producer for ${user.login}`);
+		} else if (request.is_drmario_producer) {
+			console.log(`Dr Mario Producer for ${user.login}`);
 			const { speed_host_login } = request.drmario.producer;
 			let speed_host = null;
 
@@ -531,10 +548,10 @@ export default function init(server, wss) {
 			}
 
 			user.setDrMarioProducerConnection(connection, { speed_host });
-		} else if (request.is_drmario_speed_secret_admin) {
+		} else if (request.is_drmario_speed_admin) {
 			console.log(`DrMarioSpeedRoom: ${user.login}: Admin connected`);
 			user.getDrMarioSpeedRoom().setAdmin(connection);
-		} else if (request.is_drmario_practice_secret_admin) {
+		} else if (request.is_drmario_practice_admin) {
 			console.log(`Dr Mario Practice: ${user.login}: Admin connected`);
 			// Deliberately not room.handleProducerMessage() -- that method exists for relaying
 			// actual OCR producer frames (and tags array messages with a player-slot index that

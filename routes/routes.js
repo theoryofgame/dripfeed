@@ -92,6 +92,19 @@ router.get(
 	}
 );
 
+// Dr Mario's producer and admin pages, connecting as the logged-in user rather than by secret
+// (see public/producer/drmario/pageLogin.js)
+router.get(
+	/^\/room\/drmario\/(producer|speed_admin|practice_admin)\/?$/,
+	middlewares.assertSession,
+	middlewares.checkToken,
+	(req, res) => {
+		res.sendFile(
+			path.join(path.resolve(), `public/producer/drmario/${req.params[0]}.html`)
+		);
+	}
+);
+
 // access producer by url secret
 // is this route needed? websocket yes, but producer page?
 router.get(

@@ -1,5 +1,6 @@
 import express from 'express';
 import middlewares from './middlewares.js';
+import config from './config.js';
 import { getSafeRedirectPath } from './redirect.js';
 import { createPeerjsOptionsHandler } from './peerjs.js';
 import cors from 'cors';
@@ -55,12 +56,26 @@ app.use((req, res, next) => {
 
 app.use(createWasmStaticMiddleware());
 app.get('/js/peerjsOptions.js', createPeerjsOptionsHandler());
+
+// The Dr Mario pages also exist as static files that connect by secret, for local servers. A
+// public server has logins, so send people to the logged-in versions.
+if (config.get('server.is_public')) {
+	app.get(
+		/^\/producer\/drmario\/(producer|speed_admin|practice_admin)\.html$/,
+		(req, res) => {
+			const { search } = new URL(req.originalUrl, 'http://localhost');
+			res.redirect(`/room/drmario/${req.params[0]}${search}`);
+		}
+	);
+}
+
 app.use(express.static('public'));
 app.use(middlewares.sessionMiddleware);
 
 // set up some reusable template data
 app.use((req, res, next) => {
 	res.locals.user = req.session.user;
+	res.locals.is_public_server = config.get('server.is_public');
 
 	if (!req.session.user) {
 		// Since there's no session in use

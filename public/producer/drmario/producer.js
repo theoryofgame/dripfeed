@@ -15,6 +15,7 @@ import {
 } from './calibrationMath.js';
 import { createRegionCalibrationUI } from './regionCalibrationUI.js';
 import RoundTracker from './RoundTracker.js';
+import { setUpPageLogin, socketUrl } from './pageLogin.js';
 import Connection from '/js/connection.js';
 import {
 	playVideoFromDevice,
@@ -417,6 +418,7 @@ video.addEventListener('loadedmetadata', () => {
 const secretInput = document.getElementById('secret');
 const statusEl = document.getElementById('broadcast-status');
 secretInput.value = loadFromStorage(SECRET_STORAGE_KEY) || '';
+const loggedIn = setUpPageLogin();
 
 const raceHostInput = document.getElementById('race-host');
 raceHostInput.value =
@@ -430,10 +432,11 @@ function setStatus(text, connected) {
 }
 
 document.getElementById('connect').addEventListener('click', () => {
-	const secret = secretInput.value.trim();
-	if (!secret) return;
-
-	saveToStorage(SECRET_STORAGE_KEY, secret);
+	const secret = loggedIn ? null : secretInput.value.trim();
+	if (!loggedIn) {
+		if (!secret) return;
+		saveToStorage(SECRET_STORAGE_KEY, secret);
+	}
 
 	const typedHost = raceHostInput.value.trim();
 	saveToStorage(RACE_HOST_STORAGE_KEY, typedHost || null);
@@ -444,10 +447,8 @@ document.getElementById('connect').addEventListener('click', () => {
 		producerConnection.close();
 	}
 
-	const wsProtocol = location.protocol.match(/^https/i) ? 'wss:' : 'ws:';
-	const url = `${wsProtocol}//${location.host}/ws/room/drmario/${
-		raceHost ? `u/${encodeURIComponent(raceHost)}/` : ''
-	}producer/${secret}`;
+	const racePath = raceHost ? `u/${encodeURIComponent(raceHost)}/` : '';
+	const url = socketUrl(location, `${racePath}producer`, secret);
 	const connectedText = raceHost
 		? `Connected, joined ${raceHost}'s Speed race`
 		: 'Connected';

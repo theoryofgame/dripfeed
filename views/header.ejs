@@ -103,6 +103,18 @@
 
 						<hr class="navbar-divider">
 
+						<a class="navbar-item" href="/room/drmario/producer">
+							Dr. Mario: capture my gameplay
+						</a>
+						<a class="navbar-item" href="/room/drmario/speed_admin">
+							Dr. Mario: run a Speed race
+						</a>
+						<a class="navbar-item" href="/room/drmario/practice_admin">
+							Dr. Mario: practice controls
+						</a>
+
+						<hr class="navbar-divider">
+
 						<a class="navbar-item" href="/settings">
 							My settings
 						</a>
@@ -114,7 +126,7 @@
 
 			<% } else { %>
 
-				<% if (process.env.IS_PUBLIC_SERVER !== '1') { %>
+				<% if (!is_public_server) { %>
 					<div class="navbar-item">
 						<a class="button is-primary" href="/settings">
 							<strong>Local log in</strong>
