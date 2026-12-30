@@ -26,6 +26,8 @@ Required `.env` vars for local dev: `DATABASE_URL` (Postgres connection URI) and
 
 ## Architecture
 
+**Tetris is off by default.** Unless `ENABLE_TETRIS` is set (`server.enable_tetris`), `modules/tetrisGate.js` answers 404 for every Tetris-only page and API (`isTetrisPath`, a list of what to block) and refuses every WebSocket outside `/ws/(view|room)/drmario/` (`isTetrisSocketPath`), and the views leave out their Tetris parts (`tetris_enabled`, available to every view). The code itself is kept so upstream NTC merges stay simple: a new Tetris page or endpoint arriving in a merge has to be added to that list. Everything below describes the code with both sides on.
+
 ### Two runtime halves
 
 1. **Server** (`server.js`, `modules/`, `routes/`, `domains/`, `daos/`): Express app + a raw `ws` WebSocketServer sharing one HTTP(S) server. Express handles auth/OAuth, REST APIs, and EJS admin pages. The WebSocket server is the real-time backbone — game frames and control messages flow entirely over WS, not HTTP.

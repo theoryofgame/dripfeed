@@ -113,6 +113,12 @@ const config = convict({
 			default: false,
 			env: 'IS_PUBLIC_SERVER',
 		},
+		enable_tetris: {
+			doc: 'Flag indicating if the Tetris side of NestrisChamps is available (see modules/tetrisGate.js).',
+			format: 'boolean-string',
+			default: false,
+			env: 'ENABLE_TETRIS',
+		},
 		session_secret: {
 			doc: 'Secret used for cookie session encryption.',
 			format: String,

@@ -96,6 +96,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-nestrischamps}:${POSTGRES_PASSWORD:-nestrischamps}@db:5432/${POSTGRES_DB:-nestrischamps}?sslmode=disable
       SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-change-me}
       IS_PUBLIC_SERVER: ${IS_PUBLIC_SERVER:-false}
+      ENABLE_TETRIS: ${ENABLE_TETRIS:-false}
       FF_SAVE_GAME_FRAMES: ${FF_SAVE_GAME_FRAMES:-1}
       PEERJS_HOST: ${PEERJS_HOST:-}
       PEERJS_PORT: ${PEERJS_PORT:-9000}

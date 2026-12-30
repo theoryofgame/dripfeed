@@ -5,6 +5,7 @@ import site from './site.js';
 import { getSafeRedirectPath } from './redirect.js';
 import { createPeerjsOptionsHandler } from './peerjs.js';
 import cors from 'cors';
+import { createTetrisGate } from './tetrisGate.js';
 import { createWasmStaticMiddleware } from './wasm_static.js';
 
 // crude way to prevent crashes
@@ -21,6 +22,7 @@ const app = express();
 app.disable('x-powered-by');
 app.set('view engine', 'ejs');
 app.locals.site = site;
+app.locals.tetris_enabled = config.get('server.enable_tetris');
 app.set('trust proxy', 1); // trust first proxy (i.e. heroku) -- needed to get req.protocol correctly
 
 app.use(cors());
@@ -55,6 +57,8 @@ app.use((req, res, next) => {
 	}
 	next();
 });
+
+app.use(createTetrisGate(config.get('server.enable_tetris')));
 
 app.use(createWasmStaticMiddleware());
 app.get('/js/peerjsOptions.js', createPeerjsOptionsHandler());

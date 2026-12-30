@@ -7,6 +7,7 @@ import config from '../modules/config.js';
 import { frameLogMessage } from '../domains/DrMarioProducer.js';
 import { createDrMarioSocketServer } from '../modules/drMarioSocketServer.js';
 import { parseDrMarioSessionPath } from '../modules/drMarioSocketPath.js';
+import { isTetrisSocketPath } from '../modules/tetrisGate.js';
 
 function passThrough(cb) {
 	cb();
@@ -36,6 +37,15 @@ export default function init(server, wss) {
 
 		// nestrischamps URL, parsed
 		request.nc_url = new URL(request.url, 'ws://nestrischamps.io');
+
+		if (
+			!config.get('server.enable_tetris') &&
+			isTetrisSocketPath(request.nc_url.pathname)
+		) {
+			socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
+			socket.destroy();
+			return;
+		}
 
 		let m = request.nc_url.pathname.match(
 			/^\/ws\/replay\/([a-z0-9_-]+)\/((\d+)(-(\d+)){0,11})/

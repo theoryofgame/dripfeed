@@ -6,7 +6,7 @@ Drip Feed (repo name: `drmariotrischamps`) is a browser-based capture, broadcast
 
 A capture page reads the game straight off your video feed: the bottle, the next pill, the score panel and round results. It streams that game state to a server, which rebroadcasts it to one or more layouts. Each layout is a 1280x720 HTML page you drop into [OBS](https://obsproject.com/) as a [Browser Source](https://obsproject.com/wiki/Sources-Guide#browsersource). Because the layouts receive game *data* rather than video, they can redraw the bottles from scratch with the real NES sprite art and compute live stats on top.
 
-Everything NESTrisChamps does for Tetris still works in this fork; see [Tetris](#tetris) below.
+What NESTrisChamps does for Tetris is still in this fork, turned off by default; see [Tetris](#tetris) below.
 
 ## Standing on the shoulders of giants
 
@@ -121,7 +121,7 @@ For how the code is laid out, including a detailed map of the Dr. Mario OCR modu
 
 ## Tetris
 
-The original NESTrisChamps Tetris capture, layouts and competition features are all still here, unchanged. For how to use them, see the [NESTrisChamps README](https://github.com/nestrischamps/nestrischamps#readme) and the [NESTrisChamps docs](https://nestrischamps.io/docs).
+The original NESTrisChamps Tetris capture, layouts and competition features are all still in the code, but turned off by default: the pages, layouts and connections return "Not Found". Set `ENABLE_TETRIS=true` in `.env` to turn them on. For how to use them, see the [NESTrisChamps README](https://github.com/nestrischamps/nestrischamps#readme) and the [NESTrisChamps docs](https://nestrischamps.io/docs).
 
 ## License
 

@@ -57,7 +57,7 @@
 			<div class="column is-half">
 				<fieldset class="fieldset content">
 					<legend>Profile</legend>
-					<p>In competition layouts, profile information can be displayed on the board by a game host.</p>
+					<p><% if (tetris_enabled) { %>In competition layouts, profile information can be displayed on the board by a game host.<% } else { %>Your URL ID is what players use to join your Speed races.<% } %></p>
 
 					<div class="field">
 						<label class="label">URL ID <em>(alphanumerical and underscore only)</em></label>
@@ -80,6 +80,8 @@
 						</div>
 					</div -->
 
+					<%# Only the Tetris layouts show these. Still in the page, so saving the profile keeps them. %>
+					<div <% if (!tetris_enabled) { %>hidden<% } %>>
 					<div class="field">
 						<label class="label">Country</label>
 						<div class="control has-icons-left">
@@ -146,6 +148,7 @@
 							</div>
 						</div>
 					</div>
+					</div>
 
 					<div class="control">
 						<button class="button is-primary" id="update_profile_btn">Update</button>
@@ -169,16 +172,22 @@
 				<fieldset class="fieldset content">
 					<legend>Quick Links</legend>
 					<ul>
-						<li><a href="/renderers">See my personal view links</a></li>
-						<li><a href="/room/producer">Capture my gameplay into my private room</a></li>
-						<li><a href="/room/emu">Play online emulator into my private room</a></li>
-						<li><a href="/room/u/<%= db_user.login %>/producer">Capture my gameplay into my public room</a></li>
-						<li><a href="/room/u/<%= db_user.login %>/emu">Play online emulator into my match room</a></li>
-						<li><a href="/room/admin">Administer my match room</a></li>
-						<li><a href="/stats/scores">My scores and replays</a></li>
+						<li><a href="/renderers">See my layouts</a></li>
+						<li><a href="/room/drmario/producer">Dr. Mario: capture my gameplay</a></li>
+						<li><a href="/room/drmario/speed_admin">Dr. Mario: run a Speed race</a></li>
+						<li><a href="/room/drmario/practice_admin">Dr. Mario: practice controls</a></li>
+						<% if (tetris_enabled) { %>
+						<li><a href="/room/producer">Tetris: capture my gameplay into my private room</a></li>
+						<li><a href="/room/emu">Tetris: play online emulator into my private room</a></li>
+						<li><a href="/room/u/<%= db_user.login %>/producer">Tetris: capture my gameplay into my public room</a></li>
+						<li><a href="/room/u/<%= db_user.login %>/emu">Tetris: play online emulator into my match room</a></li>
+						<li><a href="/room/admin">Tetris: administer my match room</a></li>
+						<li><a href="/stats/scores">Tetris: my scores and replays</a></li>
+						<% } %>
 					</ul>
 				</fieldset>
 
+				<% if (tetris_enabled) { %>
 				<fieldset class="fieldset content">
 					<legend>Tetris Personal Best</legend>
 					<p>Depending on when you started to use <%= site.name %>, and how often you use it, your PB may not be in the <%= site.name %> database. Here you have the ability to manually set <strong>one PB per start level</strong> in the <%= site.name %> database.</p>
@@ -220,6 +229,7 @@
 					</div>
 
 				</fieldset>
+				<% } %>
 			</div>
 		</div>
 	</div>
@@ -312,6 +322,7 @@ document.getElementById('update_profile_btn').addEventListener('click', async ()
 	feedback.style.display = 'block';
 });
 
+<% if (tetris_enabled) { %>
 document.getElementById('set_pb_btn').addEventListener('click', async () => {
 	const feedback = document.querySelector('p.help.pb');
 
@@ -355,7 +366,7 @@ document.getElementById('set_pb_btn').addEventListener('click', async () => {
 
 	feedback.style.display = 'block';
 });
-
+<% } %>
 </script>
 </body>
 </html>

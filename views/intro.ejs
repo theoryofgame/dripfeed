@@ -86,7 +86,7 @@
 	<div class="container content">
 		<h1 class="title is-1" id="about">Built on NestrisChamps</h1>
 		<p><%= site.name %> is a fork of <a href="<%= site.ntc_url %>">NestrisChamps</a>, the capture and broadcast system for NES Tetris created by <a href="https://github.com/timotheeg">Timothée Groleau</a> (yobi). The server, the logins, the rooms and the layout system are all from that project, and <%= site.name %> wouldn't exist without it.</p>
-		<p>Its Tetris features still work here, but if you play Tetris, <a href="<%= site.ntc_url %>">nestrischamps.io</a> is the place to go.</p>
+		<p><% if (tetris_enabled) { %>Its Tetris features still work here, but if<% } else { %>If<% } %> you play Tetris, <a href="<%= site.ntc_url %>">nestrischamps.io</a> is the place to go.</p>
 		<p><%= site.name %> is open source under the MIT license, and the <a href="<%= site.repo_url %>">code is on GitHub</a>. This site is run by <a href="<%= site.operator_url %>"><%= site.operator %></a>. It is a fan project, and isn't affiliated with or endorsed by Nintendo.</p>
 	</div>
 </section>
