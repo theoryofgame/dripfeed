@@ -41,6 +41,8 @@ export default class SpeedRunTracker extends EventTarget {
 	#attemptsPerLevel = {};
 	#remainingViruses = null;
 	#pendingClearTimestamp = null;
+	#practice = false;
+	#roundIsPractice = false;
 	#now;
 
 	// `now` is the clock every timestamp comes from. drmario_speed.html passes one that reads the
@@ -56,9 +58,10 @@ export default class SpeedRunTracker extends EventTarget {
 		// round that *started* with level: null, to supply the correction once it becomes
 		// readable. These two are mutually exclusive per round (round_level_confirmed only fires
 		// when round_start's own level was null), so both safely feed the same handler.
-		roundTracker.addEventListener('round_start', e =>
-			this.#onLevelKnown(e.detail)
-		);
+		roundTracker.addEventListener('round_start', e => {
+			this.#roundIsPractice = this.#practice;
+			this.#onLevelKnown(e.detail);
+		});
 		roundTracker.addEventListener('round_level_confirmed', e =>
 			this.#onLevelKnown(e.detail)
 		);
@@ -75,6 +78,13 @@ export default class SpeedRunTracker extends EventTarget {
 	setLevelSet(levelSet) {
 		this.#levelSet = [...levelSet];
 		this.#reset();
+	}
+
+	// While on, no round starts a run. Decided by when a round began: one begun in practice still
+	// doesn't count if practice is switched off before its level becomes readable. Doesn't touch
+	// a run already in progress -- the caller resets that.
+	setPractice(enabled) {
+		this.#practice = Boolean(enabled);
 	}
 
 	// Manual override (from the admin's resetPlayerRun/recordRaceResult), independent of
@@ -103,6 +113,7 @@ export default class SpeedRunTracker extends EventTarget {
 		this.#currentLevel = level;
 
 		const isRunStart =
+			!this.#roundIsPractice &&
 			(this.#status === STATUS.IDLE || this.#status === STATUS.COMPLETE) &&
 			level === this.#levelSet[0];
 

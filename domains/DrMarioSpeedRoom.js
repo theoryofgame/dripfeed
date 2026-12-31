@@ -49,6 +49,9 @@ class DrMarioSpeedRoom extends Room {
 		// truly live boards). Kept separate from the window so switching it back on restores
 		// the same window.
 		this.syncEnabled = true;
+		// On = players are warming up: the view shows their games but starts no race. Turning it
+		// either way resets both runs (see drmario_speed.html).
+		this.practiceMode = false;
 		this.players = [{ user: null }, { user: null }];
 		this._playerCloseListeners = [null, null];
 		// Players connected with this room as their race: user -> their producer 'close' listener.
@@ -223,6 +226,11 @@ class DrMarioSpeedRoom extends Room {
 		this.sendToViews(['setSyncEnabled', this.syncEnabled]);
 	}
 
+	setPracticeMode(enabled) {
+		this.practiceMode = Boolean(enabled);
+		this.sendToViews(['setPracticeMode', this.practiceMode]);
+	}
+
 	// Manual -- the admin watches the stream and calls it, since a losing player may never
 	// finish their own run and the server never interprets frames to detect this itself.
 	recordRaceResult(winnerSlot) {
@@ -302,6 +310,11 @@ class DrMarioSpeedRoom extends Room {
 					break;
 				}
 
+				case 'setPracticeMode': {
+					this.setPracticeMode(...args);
+					break;
+				}
+
 				case 'recordRaceResult': {
 					this.recordRaceResult(...args);
 					break;
@@ -356,6 +369,8 @@ class DrMarioSpeedRoom extends Room {
 
 		// State dump for the newly-connected view, mirroring MatchRoom.addView()'s own precedent.
 		connection.send(['setBestOf', this.bestof]);
+		// Before the level set, so no run can start in between.
+		connection.send(['setPracticeMode', this.practiceMode]);
 		connection.send(['setLevelSet', [...this.levelSet]]);
 		connection.send(['setVictories', [...this.victories]]);
 		connection.send(['setRaceNumber', this.raceNumber]);
@@ -372,6 +387,7 @@ class DrMarioSpeedRoom extends Room {
 			headerText: this.headerText,
 			syncWindowSeconds: this.syncWindowSeconds,
 			syncEnabled: this.syncEnabled,
+			practiceMode: this.practiceMode,
 			victories: [...this.victories],
 			hostLogin: this.owner.login,
 			joined: [...this.joined.keys()].map(user => ({

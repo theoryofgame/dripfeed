@@ -210,6 +210,30 @@ describe('SpeedRunTracker', () => {
 		expect(snapshot.splits).toEqual({});
 	});
 
+	it('starts no run in practice, then starts on the next game once it is off', () => {
+		tracker.setPractice(true);
+		populateAndClear(roundTracker, 4, 20);
+		roundTracker.processFrame(frame({ level: 4, result: 'stage_clear' }));
+		expect(tracker.getSnapshot()).toMatchObject({
+			status: 'idle',
+			elapsedMs: 0,
+			splits: {},
+		});
+
+		tracker.setPractice(false);
+		tracker.reset();
+		roundTracker.processFrame(frame({ level: 4, virus: 0 }));
+		expect(tracker.getSnapshot().status).toBe('in_progress');
+	});
+
+	it('a game begun in practice never starts a run, even if its level reads late', () => {
+		tracker.setPractice(true);
+		roundTracker.processFrame(frame({ level: null, virus: 0 }));
+		tracker.setPractice(false);
+		roundTracker.processFrame(frame({ level: 4, virus: 0 }));
+		expect(tracker.getSnapshot().status).toBe('idle');
+	});
+
 	it('setLevelSet() reconfigures and resets, starting a fresh run', () => {
 		populateAndClear(roundTracker, 4, 20);
 		roundTracker.processFrame(frame({ result: 'stage_clear' }));

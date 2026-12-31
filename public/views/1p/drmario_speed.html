@@ -715,6 +715,7 @@
 
 			let syncWindowMs = startSync.windowMs;
 			let syncEnabled = true;
+			let practiceMode = false;
 
 			function applySyncSettings() {
 				startSync.setWindow(syncEnabled ? syncWindowMs : 0);
@@ -1276,6 +1277,20 @@
 					syncEnabled = Boolean(enabled);
 					if (!syncEnabled) startSync.goLive();
 					applySyncSettings();
+				},
+
+				// Players are warming up: boards show live, but no game starts a race. Applies to
+				// the shadow runs too, so the start sync holds nobody. Either way both runs go
+				// back to zero, set before resetting since that can emit held frames. An
+				// unchanged value (sent again on reconnect) does nothing.
+				setPracticeMode(enabled) {
+					if (Boolean(enabled) === practiceMode) return;
+					practiceMode = Boolean(enabled);
+					['player1', 'player2'].forEach(playerKey => {
+						speedTrackers[playerKey].setPractice(practiceMode);
+						shadowRuns[playerKey].setPractice(practiceMode);
+					});
+					API.resetRace();
 				},
 
 				resetPlayerRun(slot) {

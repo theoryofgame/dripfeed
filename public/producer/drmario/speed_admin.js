@@ -174,6 +174,10 @@ document.getElementById('header-set').addEventListener('click', () => {
 	send(['setHeaderText', document.getElementById('header-text').value]);
 });
 
+document.getElementById('practice-mode').addEventListener('change', e => {
+	send(['setPracticeMode', e.target.checked]);
+});
+
 document.getElementById('player1-wins').addEventListener('click', () => {
 	send(['recordRaceResult', 0]);
 });
@@ -198,7 +202,7 @@ function renderState(state) {
 		? state.levelSet.join(', ')
 		: '(not set)';
 	document.getElementById('match-state').textContent =
-		`Best of ${state.bestof} -- Race ${state.raceNumber} -- Victories: ${wins1}-${wins2} -- Levels: ${levels} -- Start sync: ${state.syncEnabled && state.syncWindowSeconds ? `${state.syncWindowSeconds}s` : 'off'}`;
+		`${state.practiceMode ? 'PRACTICE -- ' : ''}Best of ${state.bestof} -- Race ${state.raceNumber} -- Victories: ${wins1}-${wins2} -- Levels: ${levels} -- Start sync: ${state.syncEnabled && state.syncWindowSeconds ? `${state.syncWindowSeconds}s` : 'off'}`;
 
 	// Reflects the room's own authoritative value (e.g. on reopening this page mid-race) --
 	// skipped while the field is focused so an in-progress edit here isn't clobbered by a state
@@ -211,6 +215,10 @@ function renderState(state) {
 	if (state.syncEnabled != null) {
 		document.getElementById('sync-enabled').checked = state.syncEnabled;
 	}
+
+	document.getElementById('practice-mode').checked = Boolean(
+		state.practiceMode
+	);
 
 	const syncInput = document.getElementById('sync-window');
 	if (document.activeElement !== syncInput && state.syncWindowSeconds != null) {

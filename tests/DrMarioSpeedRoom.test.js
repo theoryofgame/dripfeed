@@ -77,6 +77,25 @@ describe('DrMarioSpeedRoom joining by host login', () => {
 		});
 	});
 
+	it('passes practice mode to views, including one that connects later', () => {
+		admin.emit('message', ['setPracticeMode', true]);
+		expect(room.getState().practiceMode).toBe(true);
+
+		const sent = [];
+		const late = new EventEmitter();
+		late.send = message => sent.push(message);
+		late.close = late.kick = () => {};
+		room.addView(late);
+		const commands = sent.map(([command]) => command);
+		expect(sent).toContainEqual(['setPracticeMode', true]);
+		expect(commands.indexOf('setPracticeMode')).toBeLessThan(
+			commands.indexOf('setLevelSet')
+		);
+
+		admin.emit('message', ['setPracticeMode', false]);
+		expect(sent.at(-1)).toEqual(['setPracticeMode', false]);
+	});
+
 	it('never exposes a secret to the admin', () => {
 		join(player);
 		admin.emit('message', ['assignPlayer', 0, 2]);
