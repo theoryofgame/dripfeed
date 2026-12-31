@@ -182,6 +182,16 @@ function isGarbageHalf(cell) {
 	return !!cell && cell.type === 'pill' && cell.shape === 'single';
 }
 
+// Any pill half, or the ring of a match clearing: something viruses could have been cleared with.
+function hasPillContent(board) {
+	return (
+		!!board &&
+		board.some(row =>
+			row.some(cell => cell?.type === 'pill' || cell?.type === 'clearing')
+		)
+	);
+}
+
 // A comparable key for a next-pill reading, or null if either half wasn't confidently read as a
 // pill (in which case we can't use this signal and must fall back on the other one).
 function nextPillKey(nextPill) {
@@ -227,6 +237,8 @@ export default class RoundTracker extends EventTarget {
 	#level = null;
 	#virusTargetCount = null;
 	#virusCount = null;
+	#pillFreeSeen = false; // this round has shown a bottle with no pills in it
+	#pillsInPlay = false; // ...and pills since then -- see #isStillFilling
 
 	// Board-position strategy state (versus's default) -- see #detectPieceEntriesViaSpawnPosition.
 	#spawnPairOccupied = false;
@@ -328,6 +340,12 @@ export default class RoundTracker extends EventTarget {
 			this.#lastScore = frame.score;
 		}
 
+		if (this.#isStillFilling(frame)) {
+			// Not a clear: forget the wrong count and carry on filling from this one.
+			this.#phase = PHASE.POPULATING;
+			this.#virusCount = frame.virus;
+		}
+
 		if (this.#phase === PHASE.POPULATING) {
 			// level (and the target derived from it) might not have been readable yet on the
 			// frame round_start fired from -- keep picking it up until it is, rather than
@@ -357,7 +375,7 @@ export default class RoundTracker extends EventTarget {
 			const previousVirusCount = this.#virusCount;
 			this.#virusCount = frame.virus ?? this.#virusCount;
 
-			// Population only ever counts up, so a drop means play is already under way: this
+			// Population only ever counts up, so a drop (that #isStillFilling didn't explain) means play is already under way: this
 			// round was picked up after its viruses finished appearing (frames before it never
 			// reached this tracker -- a view reloaded mid-level, or a stretch of frames lost
 			// upstream), and the count will never reach the target. Without this the round stayed
@@ -524,6 +542,31 @@ export default class RoundTracker extends EventTarget {
 		return false;
 	}
 
+	// True when the virus count dropped but nothing can have been cleared, because no pill has been
+	// in the bottle yet: the earlier count was wrong (the previous game's, still on the panel for
+	// the new round's first frames, or a misread digit). Counting that as clears was reported live:
+	// viruses/min jumping way up while a qualifying run's first bottle was still filling. If the
+	// wrong count had reached the target, the round was also flagged ready too early; round_ready
+	// then fires again with the real count.
+	//
+	// Pills in the current frame are enough (a round picked up mid-level). Otherwise pills must have
+	// appeared after the bottle was seen without any, so the previous game's pills, still showing on
+	// the round's first frames, don't count.
+	#isStillFilling(frame) {
+		const pills = hasPillContent(frame.board);
+		if (!pills) this.#pillFreeSeen = true;
+		else if (this.#pillFreeSeen) this.#pillsInPlay = true;
+
+		return (
+			!pills &&
+			!this.#pillsInPlay &&
+			this.#virusCount !== null &&
+			frame.virus !== null &&
+			frame.virus !== undefined &&
+			frame.virus < this.#virusCount
+		);
+	}
+
 	#startRound(roundId, level) {
 		this.#roundId = roundId;
 		this.#lastScore = null;
@@ -532,6 +575,8 @@ export default class RoundTracker extends EventTarget {
 		this.#level = level ?? null;
 		this.#virusTargetCount = virusTarget(this.#level);
 		this.#virusCount = null;
+		this.#pillFreeSeen = false;
+		this.#pillsInPlay = false;
 		this.#spawnPairOccupied = false;
 		this.#armed = true;
 		this.#lastNextPillKey = null;

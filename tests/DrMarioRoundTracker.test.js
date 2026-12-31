@@ -20,6 +20,14 @@ function boardWith(cells) {
 	return board;
 }
 
+const LANDED_PILL = {
+	col: 0,
+	row: 15,
+	type: 'pill',
+	shape: 'single',
+	color: 'red',
+};
+
 function frame({
 	result = 'playing',
 	level = 0,
@@ -95,7 +103,9 @@ describe('RoundTracker', () => {
 			tracker.processFrame(frame({ level: 7, virus: 20 }));
 			expect(events.map(e => e.type)).toEqual(['round_start']);
 
-			tracker.processFrame(frame({ level: 7, virus: 17 }));
+			tracker.processFrame(
+				frame({ level: 7, virus: 17, cells: [LANDED_PILL] })
+			);
 			expect(events.map(e => e.type)).toEqual([
 				'round_start',
 				'round_ready',
@@ -879,12 +889,21 @@ describe('RoundTracker', () => {
 
 		it('leaves the round alone across a pause (same level and score)', () => {
 			tracker.processFrame({ ...frame({ level: 8, virus: 36 }), score: 0 });
-			tracker.processFrame({ ...frame({ level: 8, virus: 30 }), score: 4200 });
+			tracker.processFrame({
+				...frame({ level: 8, virus: 30, cells: [LANDED_PILL] }),
+				score: 4200,
+			});
 			tracker.processFrame(away);
 			events.length = 0;
 
-			tracker.processFrame({ ...frame({ level: 8, virus: 30 }), score: 4200 });
-			tracker.processFrame({ ...frame({ level: 8, virus: 29 }), score: 4500 });
+			tracker.processFrame({
+				...frame({ level: 8, virus: 30, cells: [LANDED_PILL] }),
+				score: 4200,
+			});
+			tracker.processFrame({
+				...frame({ level: 8, virus: 29, cells: [LANDED_PILL] }),
+				score: 4500,
+			});
 
 			expect(events).toEqual([
 				{
@@ -1300,7 +1319,7 @@ describe('RoundTracker', () => {
 			tracker.processFrame(frame({ level: 0, virus: 4 })); // round_start + round_ready
 			events.length = 0;
 
-			tracker.processFrame(frame({ virus: 3 }));
+			tracker.processFrame(frame({ virus: 3, cells: [LANDED_PILL] }));
 
 			expect(events).toEqual([
 				{
@@ -1314,7 +1333,7 @@ describe('RoundTracker', () => {
 			tracker.processFrame(frame({ level: 0, virus: 4 }));
 			events.length = 0;
 
-			tracker.processFrame(frame({ virus: 1 })); // 3 cleared between polls
+			tracker.processFrame(frame({ virus: 1, cells: [LANDED_PILL] })); // 3 cleared between polls
 
 			expect(events).toEqual([
 				{
@@ -1331,6 +1350,51 @@ describe('RoundTracker', () => {
 			tracker.processFrame(frame({ level: 0, virus: 2 })); // still climbing toward target 4
 
 			expect(events.filter(e => e.type === 'virus_cleared')).toEqual([]);
+		});
+
+		it("ignores the previous game's count dropping away before any pill has entered", () => {
+			// Leftover count, and pills, from the last game on the new round's first frame.
+			tracker.processFrame(
+				frame({ level: 5, virus: 14, cells: [LANDED_PILL] })
+			);
+			tracker.processFrame(frame({ level: 5, virus: 0 }));
+			tracker.processFrame(frame({ level: 5, virus: 12 }));
+			tracker.processFrame(frame({ level: 5, virus: 2 })); // misread digit
+			tracker.processFrame(frame({ level: 5, virus: 13 }));
+			expect(events.map(e => e.type)).toEqual(['round_start']);
+
+			tracker.processFrame(frame({ level: 5, virus: 24 }));
+			tracker.processFrame(
+				frame({ level: 5, virus: 23, cells: [LANDED_PILL] })
+			);
+			expect(events.map(e => e.type)).toEqual([
+				'round_start',
+				'round_ready',
+				'virus_cleared',
+			]);
+			expect(events[2].detail.count).toBe(1);
+		});
+
+		it('flags the round ready again after a leftover count that reached the target', () => {
+			tracker.processFrame(frame({ level: 0, virus: 26 }));
+			tracker.processFrame(frame({ level: 0, virus: 0 }));
+			tracker.processFrame(frame({ level: 0, virus: 4 }));
+			expect(events.map(e => e.type)).toEqual([
+				'round_start',
+				'round_ready',
+				'round_ready',
+			]);
+			expect(events[2].detail.virusCount).toBe(4);
+		});
+
+		it('still counts the last clear when it leaves the bottle without pills', () => {
+			tracker.processFrame(frame({ level: 0, virus: 4 }));
+			tracker.processFrame(frame({ level: 0, virus: 4, cells: [LANDED_PILL] }));
+			tracker.processFrame(frame({ level: 0, virus: 0 }));
+			expect(events.at(-1)).toMatchObject({
+				type: 'virus_cleared',
+				detail: { count: 4, virusCount: 0 },
+			});
 		});
 
 		it('does not fire when the virus count stays the same', () => {

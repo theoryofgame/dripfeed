@@ -27,11 +27,21 @@ function boardWith(cells) {
 	return board;
 }
 
+// Viruses only count as cleared once there are pills in the bottle (see RoundTracker's
+// #isStillFilling), so frames have a landed one unless a test says otherwise.
+const LANDED_PILL = {
+	col: 0,
+	row: 15,
+	type: 'pill',
+	shape: 'single',
+	color: 'red',
+};
+
 function frame({
 	result = 'playing',
 	level = 0,
 	virus = null,
-	cells = [],
+	cells = [LANDED_PILL],
 	hasBottle = true,
 	nextPill = null,
 } = {}) {

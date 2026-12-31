@@ -29,11 +29,21 @@ function boardWith(cells) {
 	return board;
 }
 
+// Viruses only count as cleared once there are pills in the bottle (see RoundTracker's
+// #isStillFilling), so frames have a landed one unless a test says otherwise.
+const LANDED_PILL = {
+	col: 0,
+	row: 15,
+	type: 'pill',
+	shape: 'single',
+	color: 'red',
+};
+
 function frame({
 	result = 'playing',
 	level = 0,
 	virus = null,
-	cells = [],
+	cells = [LANDED_PILL],
 	hasBottle = true,
 	nextPill = null,
 } = {}) {
@@ -98,6 +108,18 @@ describe('LiveMetrics', () => {
 			jest.setSystemTime(new Date('2024-01-01T00:00:30Z')); // 30s later
 
 			expect(stats.getSnapshot().piecesPerMinute).toBeCloseTo(6); // 3 pieces / 0.5 min
+		});
+
+		it("doesn't count the previous game's virus number dropping away as the bottle fills", () => {
+			const now = jest.spyOn(Date, 'now');
+			const start = Date.now();
+			now.mockReturnValue(start);
+			roundTracker.processFrame(frame({ level: 5, virus: 26, cells: [] }));
+			now.mockReturnValue(start + 500);
+			roundTracker.processFrame(frame({ level: 5, virus: 1, cells: [] }));
+			roundTracker.processFrame(frame({ level: 5, virus: 24, cells: [] }));
+			expect(stats.getSnapshot().virusClearsPerMinute).toBe(0);
+			now.mockRestore();
 		});
 
 		it('computes virus-clears/minute from the virus_cleared delta', () => {
