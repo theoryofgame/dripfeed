@@ -1,9 +1,13 @@
 import BinaryFrame from '/js/BinaryFrame.js';
 import { MemoryFrameProjector } from '/js/MemoryFrame.js';
+import { applyPatch, diff, FRAME_PATCH, patchMessage } from '/js/framePatch.js';
 
 export default class Connection {
 	constructor(uri = null, extra_search_params = null) {
 		this._memoryProjectors = new Map();
+		// Dr Mario frames are sent as changes from the previous one, see framePatch.js.
+		this._receivedFrames = new Map(); // by player slot
+		this._sentFrame = null;
 		this._reconnectTimer = null;
 		let url;
 
@@ -22,6 +26,10 @@ export default class Connection {
 				if (!key.startsWith('_')) key = `_${key}`;
 				url.searchParams.set(key, value);
 			});
+		}
+
+		if (/^\/ws\/view\/drmario\//.test(url.pathname)) {
+			url.searchParams.set('_patches', '1');
 		}
 
 		this.uri = url.toString();
@@ -59,7 +67,7 @@ export default class Connection {
 
 	_handleMessage(event) {
 		if (typeof event.data === 'string') {
-			const data = JSON.parse(event.data);
+			let data = JSON.parse(event.data);
 
 			if (Array.isArray(data)) {
 				// Connection-level command parsing
@@ -78,6 +86,18 @@ export default class Connection {
 						this.close();
 						onKicked?.(reason);
 						return;
+					}
+					case 'frame': {
+						this._receivedFrames.set(data[1], data[2]);
+						break;
+					}
+					case FRAME_PATCH: {
+						const [, slot, patch] = data;
+						if (!this._receivedFrames.has(slot)) return;
+						const frame = applyPatch(this._receivedFrames.get(slot), patch);
+						this._receivedFrames.set(slot, frame);
+						data = ['frame', slot, frame];
+						break;
 					}
 				}
 			}
@@ -111,6 +131,9 @@ export default class Connection {
 	}
 
 	_clearSocket() {
+		// The next connection starts over with full frames, both ways.
+		this._receivedFrames.clear();
+		this._sentFrame = null;
 		try {
 			this.socket.removeEventListener('open', this._handleOpen);
 			this.socket.removeEventListener('error', this._handleError);
@@ -166,5 +189,16 @@ export default class Connection {
 				this.socket.send(JSON.stringify(data));
 			}
 		} catch (_err) {}
+	}
+
+	// Sends a Dr Mario frame, as only its changes when the server already has the one before. The
+	// frame must not be modified afterwards.
+	sendFrame(frame) {
+		if (!this.socket || this.socket.readyState !== 1) return;
+
+		this.send(
+			this._sentFrame ? patchMessage(diff(this._sentFrame, frame)) : frame
+		);
+		this._sentFrame = frame;
 	}
 }

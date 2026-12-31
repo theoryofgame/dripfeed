@@ -5,11 +5,11 @@ describe('DrMarioFrameLog', () => {
 	it('round-trips frames with their receive times, skipping exact repeats', () => {
 		let t = 1000;
 		const log = new DrMarioFrameLog({ now: () => t });
-		log.record({ layout: 'single_player', level: 8, virus: 1 });
+		log.record(JSON.stringify({ layout: 'single_player', level: 8, virus: 1 }));
 		t += 16;
-		log.record({ layout: 'single_player', level: 8, virus: 1 }); // repeat, skipped
+		log.record(JSON.stringify({ layout: 'single_player', level: 8, virus: 1 })); // repeat, skipped
 		t += 16;
-		log.record({ layout: 'single_player', level: 8, virus: 2 });
+		log.record(JSON.stringify({ layout: 'single_player', level: 8, virus: 2 }));
 
 		expect(parseFrameLog(log.export())).toEqual([
 			{ t: 1000, f: { layout: 'single_player', level: 8, virus: 1 } },
@@ -22,7 +22,7 @@ describe('DrMarioFrameLog', () => {
 		const log = new DrMarioFrameLog({ now: () => t });
 		for (let i = 0; i < 2000; i++) {
 			t += 16;
-			log.record({ i });
+			log.record(JSON.stringify({ i }));
 		}
 		const frames = parseFrameLog(log.export());
 		expect(frames).toHaveLength(2000);
@@ -32,11 +32,11 @@ describe('DrMarioFrameLog', () => {
 	it('drops frames older than ten minutes', () => {
 		let t = 0;
 		const log = new DrMarioFrameLog({ now: () => t });
-		log.record({ old: true });
+		log.record(JSON.stringify({ old: true }));
 		t = 6000;
-		log.record({ old: false }); // flushes the first chunk (5s age limit)
+		log.record(JSON.stringify({ old: false })); // flushes the first chunk (5s age limit)
 		t = 11 * 60 * 1000;
-		log.record({ recent: true });
+		log.record(JSON.stringify({ recent: true }));
 
 		expect(parseFrameLog(log.export()).map(e => e.f)).toEqual([
 			{ recent: true },

@@ -669,7 +669,7 @@ function loop() {
 	renderResult(result);
 
 	if (producerConnection) {
-		producerConnection.send(result);
+		producerConnection.sendFrame(result);
 	}
 }
 requestAnimationFrame(loop);

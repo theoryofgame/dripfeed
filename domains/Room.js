@@ -1,4 +1,5 @@
 import EventEmitter from 'events';
+import DrMarioViewFrames from './DrMarioViewFrames.js';
 
 class Room extends EventEmitter {
 	constructor(owner) {
@@ -6,6 +7,7 @@ class Room extends EventEmitter {
 
 		this.owner = owner;
 		this.views = new Set(); // connections
+		this.drMarioViewFrames = []; // by player slot
 	}
 
 	getOwner() {
@@ -47,6 +49,12 @@ class Room extends EventEmitter {
 		});
 	}
 
+	// Dr Mario frames, the only ones that arrive as plain objects.
+	sendDrMarioFrameToViews(slot, frame) {
+		this.drMarioViewFrames[slot] ??= new DrMarioViewFrames(slot);
+		this.drMarioViewFrames[slot].send(this.views, frame);
+	}
+
 	close(reason) {
 		this.views.forEach(connection => connection.kick(reason));
 		this.views.clear();
@@ -61,7 +69,7 @@ class Room extends EventEmitter {
 			}
 			this.sendToViews([message[0], 0, ...message.slice(1)]);
 		} else {
-			this.sendGameFrameToViews(['frame', 0, message]);
+			this.sendDrMarioFrameToViews(0, message);
 		}
 	}
 }

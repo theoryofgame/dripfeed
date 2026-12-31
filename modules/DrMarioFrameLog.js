@@ -26,8 +26,8 @@ export default class DrMarioFrameLog {
 		this.now = now;
 	}
 
-	record(frame) {
-		const json = JSON.stringify(frame);
+	// json: the frame, already stringified by the caller.
+	record(json) {
 		if (json === this.#lastFrameJson) return;
 		this.#lastFrameJson = json;
 

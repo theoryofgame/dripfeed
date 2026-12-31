@@ -6,6 +6,9 @@ import { WebSocketServer } from 'ws';
 // keeps its window across messages, so that drops to well under 0.2 Mbps with every frame still
 // delivered -- the views count frames (e.g. their freeze lookback), so none are skipped.
 //
+// A hosting proxy may not pass compression through, so frames are also sent as only their changes
+// (see public/js/framePatch.js), and don't depend on it.
+//
 // Tetris connections stay on the main, uncompressed server: their frames are 74 packed bytes,
 // where compression would only cost CPU and a few hundred KB of memory per connection.
 

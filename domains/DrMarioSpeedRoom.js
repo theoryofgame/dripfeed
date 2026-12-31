@@ -338,7 +338,7 @@ class DrMarioSpeedRoom extends Room {
 		}
 	}
 
-	// Parameterized version of Room's own generic fallback (['frame', slot, message] instead of
+	// Parameterized version of Room's own generic fallback (this player's slot instead of a
 	// hardcoded 0) -- the same "tag with an index" convention Tetris's MatchRoom.
 	// handleProducerMessage and the base Room fallback both already use. Dr Mario producers only
 	// ever emit JSON, never binary frames (see DrMarioProducer.js), so unlike the base Room class
@@ -347,7 +347,7 @@ class DrMarioSpeedRoom extends Room {
 		if (Array.isArray(message)) {
 			this.sendToViews([message[0], slot, ...message.slice(1)]);
 		} else {
-			this.sendGameFrameToViews(['frame', slot, message]);
+			this.sendDrMarioFrameToViews(slot, message);
 		}
 	}
 
