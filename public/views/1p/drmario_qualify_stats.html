@@ -52,6 +52,10 @@
 				min-height: 22px;
 			}
 
+			.stat-row[hidden] {
+				display: none;
+			}
+
 			.stat-label {
 				font-size: 13px;
 				font-weight: bold;
@@ -62,6 +66,7 @@
 				font-size: 18px;
 				font-weight: bold;
 				color: #fff;
+				font-variant-numeric: tabular-nums;
 			}
 
 			/* Rush/drought share one row (whichever is currently active, if either) so the panel's
@@ -90,6 +95,10 @@
 	<body>
 		<div id="stream_bg">
 			<div id="stats-panel">
+				<div class="stat-row" id="clock-row" hidden>
+					<span class="stat-label">TIME</span>
+					<span class="stat-value" id="time">0:00</span>
+				</div>
 				<div class="stat-row">
 					<span class="stat-label">PILLS/MIN</span>
 					<span class="stat-value" id="pills-per-min">0.0</span>
@@ -166,6 +175,34 @@
 				return n.toFixed(1);
 			}
 
+			// The run clock is off unless practice_admin.html's checkbox turned it on. Remembered here,
+			// so a reload of this OBS source keeps it without the admin page being open.
+			const SHOW_CLOCK_KEY = 'drmario_qualify_stats_show_clock';
+
+			function setClockShown(shown) {
+				document.getElementById('clock-row').hidden = !shown;
+			}
+
+			try {
+				setClockShown(localStorage.getItem(SHOW_CLOCK_KEY) === '1');
+			} catch (_err) {
+				// no storage -- stays hidden until the admin page says otherwise
+			}
+
+			function formatTime(ms) {
+				const totalSeconds = Math.floor(ms / 1000);
+				const minutes = Math.floor(totalSeconds / 60);
+				const seconds = String(totalSeconds % 60).padStart(2, '0');
+				return `${minutes}:${seconds}`;
+			}
+
+			// 0:00 until a run starts, frozen once it has ended (see QualifyRunTracker's elapsedMs).
+			function renderClock() {
+				document.getElementById('time').textContent = formatTime(
+					qualifyTracker.getSnapshot().elapsedMs
+				);
+			}
+
 			function rgbFor(colorName) {
 				const rgb = COLOR_PALETTE[colorName];
 				return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
@@ -239,6 +276,7 @@
 				latestRunSnapshot = e.detail;
 				runEnded = e.detail.status === 'ended';
 				renderQualifyScore();
+				renderClock();
 			});
 
 			// Ticks the qualify-snapshot check (crossing 30:00 isn't tied to any discrete
@@ -248,6 +286,7 @@
 			// this level" ticking bug in drmario_qualify_practice.html.
 			setInterval(() => {
 				qualifyTracker.checkQualifySnapshot();
+				renderClock();
 				if (!runEnded) renderRateStats(stats.getSnapshot());
 			}, 250);
 
@@ -269,6 +308,14 @@
 					qualifyTracker.reset();
 					resetDisplay();
 					stats.resetRun();
+				},
+				qualifyStatsShowClock(shown) {
+					setClockShown(!!shown);
+					try {
+						localStorage.setItem(SHOW_CLOCK_KEY, shown ? '1' : '0');
+					} catch (_err) {
+						// ignore -- just won't persist across reloads
+					}
 				},
 				message() {}, // noop -- chat messages, same as every other Dr Mario view
 			};

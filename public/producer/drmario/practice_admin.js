@@ -13,6 +13,7 @@ import { setUpPageLogin, socketUrl } from './pageLogin.js';
 const SECRET_STORAGE_KEY = 'drmario_practice_admin_secret';
 const LEVEL_START_KEY = 'drmario_practice_admin_level_start';
 const LEVEL_COUNT_KEY = 'drmario_practice_admin_level_count';
+const SHOW_CLOCK_KEY = 'drmario_practice_admin_show_clock';
 
 function loadFromStorage(key) {
 	try {
@@ -108,6 +109,15 @@ document.getElementById('frame-log').addEventListener('click', () => {
 
 document.getElementById('qualify-reset-run').addEventListener('click', () => {
 	send(['qualifyPracticeResetRun']);
+});
+
+// drmario_qualify_stats.html only. The layout keeps its own copy of this; the one saved here just
+// restores the checkbox.
+const showClockInput = document.getElementById('qualify-show-clock');
+showClockInput.checked = loadFromStorage(SHOW_CLOCK_KEY) === '1';
+showClockInput.addEventListener('change', () => {
+	saveToStorage(SHOW_CLOCK_KEY, showClockInput.checked ? '1' : '0');
+	send(['qualifyStatsShowClock', showClockInput.checked]);
 });
 
 // Nothing to type in when logged in, so connect right away.
