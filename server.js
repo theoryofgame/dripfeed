@@ -5,6 +5,7 @@ import { readFileSync } from 'fs';
 
 import app from './modules/app.js';
 import config from './modules/config.js';
+import site from './modules/site.js';
 
 const hasTls = Boolean(
 	config.get('server.tls_key') && config.get('server.tls_cert')
@@ -36,7 +37,7 @@ websocketInitializer(server, wss);
 const port = config.get('server.port');
 server.listen(port, () => {
 	const protocol = hasTls ? 'https' : 'http';
-	console.log(`NESTrisChamps listening on ${protocol}://localhost:${port}`);
+	console.log(`${site.name} listening on ${protocol}://localhost:${port}`);
 });
 
 const shutdown = () => {
