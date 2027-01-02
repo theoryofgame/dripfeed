@@ -309,6 +309,22 @@ describe('QualifyRunTracker', () => {
 		});
 	});
 
+	it('times level 24 separately each time it repeats, the last level in the game', () => {
+		const clearLevel24 = seconds => {
+			roundTracker.processFrame(frame({ level: 24, virus: 0 }));
+			roundTracker.processFrame(frame({ level: 24, virus: 84 }));
+			jest.setSystemTime(Date.now() + seconds * 1000);
+			roundTracker.processFrame(frame({ level: 24, virus: 0 }));
+			roundTracker.processFrame(frame({ result: 'stage_clear' }));
+		};
+
+		clearLevel24(90);
+		expect(tracker.getSnapshot().previousLevelElapsedMs).toBe(90000);
+		clearLevel24(80);
+		expect(tracker.getSnapshot().previousLevelElapsedMs).toBe(80000);
+		expect(tracker.getSnapshot().currentLevelElapsedMs).toBe(0);
+	});
+
 	describe('run_updated event', () => {
 		it('fires with a snapshot on every change', () => {
 			const events = [];

@@ -6,6 +6,7 @@
 
 import Connection from '/js/connection.js';
 import { saveFrameLog } from './frameLogDownload.js';
+import { levelSetFrom } from './levelSet.js';
 import { setUpPageLogin, socketUrl } from './pageLogin.js';
 
 const SECRET_STORAGE_KEY = 'drmario_speed_admin_secret';
@@ -153,10 +154,11 @@ document.getElementById('bestof-set').addEventListener('click', () => {
 
 document.getElementById('levelset-set').addEventListener('click', () => {
 	const start = parseInt(document.getElementById('level-start').value, 10);
-	const count = parseInt(document.getElementById('level-count').value, 10);
-	if (!Number.isFinite(start) || !Number.isFinite(count) || count < 1) return;
+	const countInput = document.getElementById('level-count');
+	const levels = levelSetFrom(start, parseInt(countInput.value, 10));
+	if (!levels.length) return;
 
-	const levels = Array.from({ length: count }, (_, i) => start + i);
+	countInput.value = levels.length;
 	send(['setLevelSet', levels]);
 });
 

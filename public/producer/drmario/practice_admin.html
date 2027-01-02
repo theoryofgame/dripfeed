@@ -81,11 +81,11 @@
 		<section id="speed-practice-section">
 			<h3>2. Speed practice</h3>
 			<label for="level-start">Start level</label>
-			<input id="level-start" type="number" min="0" value="0" />
+			<input id="level-start" type="number" min="0" max="24" value="0" />
 			<label for="level-count">Level count</label>
 			<input id="level-count" type="number" min="1" value="4" />
 			<button id="levelset-set">Set level set</button>
-			<br /><br />
+			<p class="hint">Sets stop at level 24, the last one in the game.</p>
 			<button id="speed-reset-run">Reset run</button>
 		</section>
 

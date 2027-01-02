@@ -131,10 +131,9 @@ if (SPRITE_SCALERS.includes(urlScaler)) currentScaler = urlScaler;
 buildAllSprites();
 
 // A flat, shared toggle -- not tied to any one cell's own OCR-reported frame. See this file's
-// header comment for why. intervalMs is a plausible approximation, not a measured NES timing
-// value (none exists in this codebase) -- purely cosmetic, adjust freely. Doubled twice from an
-// initial 500ms guess (500 -> 250 -> 125ms) per direct feedback that it kept reading as too slow.
-export function currentVirusFrame(intervalMs = 125) {
+// header comment for why. The default is the game's own rate: it swaps the virus tiles every 8
+// frames (smallVirusLvlAnim in https://github.com/Nostaljipi/dr-mario-disassembly), about 133ms.
+export function currentVirusFrame(intervalMs = 8000 / 60.0988) {
 	return Math.floor(Date.now() / intervalMs) % 2;
 }
 

@@ -96,6 +96,13 @@ describe('DrMarioSpeedRoom joining by host login', () => {
 		expect(sent.at(-1)).toEqual(['setPracticeMode', false]);
 	});
 
+	it('drops levels past 24 from a level set, and ignores one with nothing left', () => {
+		admin.emit('message', ['setLevelSet', [23, 24, 25, 26]]);
+		expect(room.levelSet).toEqual([23, 24]);
+		admin.emit('message', ['setLevelSet', [25]]);
+		expect(room.levelSet).toEqual([23, 24]);
+	});
+
 	it('never exposes a secret to the admin', () => {
 		join(player);
 		admin.emit('message', ['assignPlayer', 0, 2]);

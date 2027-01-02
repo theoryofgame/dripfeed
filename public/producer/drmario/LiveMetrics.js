@@ -22,9 +22,14 @@ import { COLOR_PALETTE } from './constants.js';
 
 const COLORS = Object.keys(COLOR_PALETTE);
 const RUSH_MIN_LENGTH = 3; // pieces; below this, isRushing is false even though raw counting continues
-// Garbage falls at a constant rate regardless of game speed. 0.25s/row, per the user -- briefly
-// changed to 0.2667 on a correction that turned out to be wrong and reverted back to the
-// original 0.25 figure. Exported so a view wanting to animate a wave's SALT contribution
+// 15 frames a row, whatever the game speed: what a falling half shows on screen, and how the
+// official stat book records SALT, so keep it at this unless the stat book changes (the user's
+// decision). The time the opponent really loses is 16 frames a row plus about 4 a wave: the game
+// moves garbage every 16 frames, since it redraws a bottle one row per frame, bottom row first, and
+// lets nothing drop again until all 16 rows are done (checkDrop / render_fieldRow in
+// https://github.com/Nostaljipi/dr-mario-disassembly). Each row down is redrawn one frame earlier in
+// that sweep, hence 15 on screen, and the difference is made up after the garbage lands.
+// Exported so a view wanting to animate a wave's SALT contribution
 // "counting up" in sync with the actual fall (rather than jumping straight to the new cumulative
 // total) can time that animation against the same constant this class accumulates with, instead
 // of hardcoding a second copy of it.

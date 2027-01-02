@@ -8,6 +8,7 @@
 
 import Connection from '/js/connection.js';
 import { saveFrameLog } from './frameLogDownload.js';
+import { levelSetFrom } from './levelSet.js';
 import { setUpPageLogin, socketUrl } from './pageLogin.js';
 
 const SECRET_STORAGE_KEY = 'drmario_practice_admin_secret';
@@ -89,13 +90,14 @@ document.getElementById('admin-disconnect').addEventListener('click', () => {
 
 document.getElementById('levelset-set').addEventListener('click', () => {
 	const start = parseInt(levelStartInput.value, 10);
-	const count = parseInt(levelCountInput.value, 10);
-	if (!Number.isFinite(start) || !Number.isFinite(count) || count < 1) return;
+	const levels = levelSetFrom(start, parseInt(levelCountInput.value, 10));
+	if (!levels.length) return;
+
+	levelCountInput.value = levels.length;
 
 	saveToStorage(LEVEL_START_KEY, start);
-	saveToStorage(LEVEL_COUNT_KEY, count);
+	saveToStorage(LEVEL_COUNT_KEY, levels.length);
 
-	const levels = Array.from({ length: count }, (_, i) => start + i);
 	send(['speedPracticeSetLevelSet', levels]);
 });
 

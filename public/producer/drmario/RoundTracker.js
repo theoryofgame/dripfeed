@@ -131,9 +131,8 @@ const PHASE = {
 	ENDED: 'ended', // result left 'playing'; waiting for the next round to start
 };
 
-// 4*(level+1) holds up to level 20 (84 viruses); level 21+ is reported to stay capped at 84
-// rather than continuing to climb -- not yet confirmed against a capture, so worth rechecking
-// if a high-level round is ever seen not reaching its computed target.
+// 4*(level+1) holds up to level 20 (84 viruses); level 21+ stays at 84 (selectableLvCap in
+// https://github.com/Nostaljipi/dr-mario-disassembly).
 const MAX_VIRUS_COUNT = 84;
 
 // A player piece always spawns as a horizontal pair centered in the bottle -- columns 4/5 in

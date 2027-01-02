@@ -15,10 +15,11 @@
 //
 // No per-level split map is exposed to the outside -- per direct instruction, this view only ever
 // needs "time this level" and "time last level," not a full history -- but internally it's built
-// the same way SpeedRunTracker's splits are (a cumulative-elapsed-at-clear checkpoint per level),
+// the same way SpeedRunTracker's splits are (a cumulative-elapsed-at-clear checkpoint per clear),
 // since that's what actually lets "this level" be computed correctly regardless of when a level's
 // own start time became known (round_level_confirmed can report it well after the round itself
-// began, whereas round_end's timing is always exact).
+// began, whereas round_end's timing is always exact). It's a list, not keyed by level: the game
+// never goes past level 24, so clearing that one is followed by 24 again.
 
 import { virusTarget } from './RoundTracker.js';
 
@@ -41,8 +42,7 @@ export default class QualifyRunTracker extends EventTarget {
 	#currentLevel = null;
 	#runStartTime = null;
 	#endedAt = null;
-	#splits = {};
-	#completedLevels = [];
+	#splits = []; // elapsed ms at each level clear, in order
 	#remainingViruses = null;
 	#roundOver = false; // #remainingViruses is the last round's, still showing on its end screen
 	#pendingClearTimestamp = null;
@@ -73,8 +73,7 @@ export default class QualifyRunTracker extends EventTarget {
 		this.#currentLevel = null;
 		this.#runStartTime = null;
 		this.#endedAt = null;
-		this.#splits = {};
-		this.#completedLevels = [];
+		this.#splits = [];
 		this.#remainingViruses = null;
 		this.#roundOver = false;
 		this.#pendingClearTimestamp = null;
@@ -168,8 +167,7 @@ export default class QualifyRunTracker extends EventTarget {
 				now - this.#pendingClearTimestamp <= MAX_CLEAR_TIMESTAMP_LAG_MS
 					? this.#pendingClearTimestamp
 					: now;
-			this.#splits[this.#currentLevel] = clearedAt - this.#runStartTime;
-			this.#completedLevels.push(this.#currentLevel);
+			this.#splits.push(clearedAt - this.#runStartTime);
 			this.#remainingViruses = 0;
 		} else if (this.#qualifySnapshot !== null) {
 			// Topped out with the score already captured; before that it's just a retry (see
@@ -222,24 +220,13 @@ export default class QualifyRunTracker extends EventTarget {
 			elapsedMs = this.#endedAt - this.#runStartTime;
 		}
 
-		const lastCompletedLevel =
-			this.#completedLevels[this.#completedLevels.length - 1] ?? null;
-		const secondLastCompletedLevel =
-			this.#completedLevels[this.#completedLevels.length - 2] ?? null;
-
-		const lastCumulative =
-			lastCompletedLevel !== null ? this.#splits[lastCompletedLevel] : 0;
-		const secondLastCumulative =
-			secondLastCompletedLevel !== null
-				? this.#splits[secondLastCompletedLevel]
-				: 0;
+		const lastCumulative = this.#splits.at(-1) ?? 0;
+		const secondLastCumulative = this.#splits.at(-2) ?? 0;
 
 		const currentLevelElapsedMs =
 			this.#status === STATUS.IDLE ? null : elapsedMs - lastCumulative;
 		const previousLevelElapsedMs =
-			lastCompletedLevel !== null
-				? lastCumulative - secondLastCumulative
-				: null;
+			this.#splits.length > 0 ? lastCumulative - secondLastCumulative : null;
 
 		return {
 			status: this.#status,

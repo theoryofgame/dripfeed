@@ -1,6 +1,7 @@
 import UserDAO from '../daos/UserDAO.js';
 import Room from './Room.js';
 import { frameLogMessage } from './DrMarioProducer.js';
+import { MAX_LEVEL } from '../public/producer/drmario/levelSet.js';
 
 const VALID_BESTOF = [3, 5];
 const DEFAULT_SYNC_WINDOW_SECONDS = 10; // matches StartSync.js's DEFAULT_SYNC_WINDOW_MS
@@ -202,9 +203,14 @@ class DrMarioSpeedRoom extends Room {
 	}
 
 	setLevelSet(levels) {
-		if (!Array.isArray(levels) || levels.length === 0) return;
+		if (!Array.isArray(levels)) return;
 
-		this.levelSet = levels.map(level => parseInt(level, 10));
+		const levelSet = levels
+			.map(level => parseInt(level, 10))
+			.filter(level => level >= 0 && level <= MAX_LEVEL);
+		if (levelSet.length === 0) return;
+
+		this.levelSet = levelSet;
 		this.sendToViews(['setLevelSet', [...this.levelSet]]);
 	}
 
